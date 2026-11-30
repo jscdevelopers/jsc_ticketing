@@ -1,4 +1,4 @@
-import { Component, Directive, AfterViewInit, ElementRef, ViewChild, inject, Input, OnDestroy, Injector, runInInjectionContext } from '@angular/core';
+import { Component, Directive, AfterViewInit, ElementRef, ViewChild, inject, Input, OnDestroy, Injector, runInInjectionContext, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import Swal from 'sweetalert2/dist/sweetalert2.esm.all.js';
@@ -7,6 +7,8 @@ import { Api } from './api';
 import {Flowchart} from './flowchart';
 import {TicketJourney} from './ticket-journey';
 import {Learning} from './learning';
+import {AnalyticsChart} from './analytics-chart';
+import {readWorkspaceRoute,workspaceUrl,PAGE_PATHS} from './url-state';
 import {FileComposer} from './file-composer';
 import {FileDrafts,PendingFile} from './file-drafts';
 import {Info,HelpPanel,HelpState,HeadingHelp,helpButton} from './help';
@@ -26,12 +28,12 @@ export class FormLabel implements AfterViewInit,OnDestroy {
   ngOnDestroy(){this.cleanup?.();}
 }
 
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp,TicketJourney,Learning,FileComposer],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp,TicketJourney,Learning,FileComposer,AnalyticsChart],templateUrl:'./app.html'})
 export class App {
   fileDrafts=inject(FileDrafts);api=inject(Api);helpPanel=inject(HelpState);
   @ViewChild('shareDialog') shareDialog?:ElementRef<HTMLDialogElement>;
   @ViewChild('formDialog') dialog?:ElementRef<HTMLDialogElement>;
-  user:any=null;page='dashboard';busy=false;loading=false;error='';mobileMenu=false;
+  restoringSession=false;user:any=null;page='dashboard';busy=false;loading=false;error='';mobileMenu=false;
   username='';password='';newPassword='';confirmPassword='';code='';challenge:any=null;mustChange=false;
   loginWithToken=false;operatorToken='';
   rows:any[]=[];next:string|null=null;query='';status='';dashboard:any=null;
@@ -45,7 +47,7 @@ export class App {
   ticketFilters:Record<string,string>={};reportScopeChoices:Record<string,any[]>={};reportScopeNext:Record<string,string|null>={};reportScopeQuery:Record<string,string>={};dashboardTarget='';
   resource='provinces';resourceSchema:Record<string,Record<string,string>>={};recordFields:{key:string;type:string}[]=[];
   references:Record<string,any[]>={};refQueries:Record<string,string>={};refNext:Record<string,string|null>={};
-  learning:any=null;learningQuery='';learningFamily='';
+  learning:any=null;learningQuery='';learningFamily='';analyticsPersonKind='requester';analyticsPersonSearch='';analyticsPeople:any[]=[];analyticsPersonNext:string|null=null;
   selectedNode='';analytics:any=null;analyticsFilters:Record<string,string>={};analyticsDepartment='';commentRecipients:any[]=[];commentChoices:any[]=[];commentSearch='';commentNextRecipients:string|null=null;
   workflow:any=null;wizardStep=0;workflowCategory='';workflowTitle='';workflowFields:any[]=[];nodes:any[]=[];edges:any[]=[];
   workflowSchemaRequired:string[]=[];requireSecond=true;simulation:any=null;simCategory='';simPriority='normal';
@@ -58,11 +60,12 @@ export class App {
   wizardSteps=['Basics','Form','Routing','Stages','Policies','Simulation','Review'];
   nodeTypes=['task','claim_pool','approval','decision','route','parallel_fork','parallel_join','request_info','timer','escalation','notification','webhook','resolve','close','end'];
   helpContext():string{if(!this.user)return 'login';if(this.shareDialog?.nativeElement.open)return 'sharing';if(this.modal==='workflow')return 'workflow:'+this.wizardStep;if(this.modal==='record')return 'record:'+this.resource;if(this.modal==='ticket')return 'ticket-form';if(this.modal==='report')return 'report-form';return this.page==='directory'?'directory:'+this.resource:this.page;}
-  constructor(){this.helpPanel.context=()=>this.helpContext();try{const p=JSON.parse(localStorage.getItem('jsc-preferences')??'{}');this.help=p.help??true;this.timezone=p.timezone??'Africa/Harare';}catch{} }
+  private restoringLocation=false;private currentUrl=location.pathname+location.search;
+  constructor(){this.helpPanel.context=()=>this.helpContext();try{const p=JSON.parse(localStorage.getItem('jsc-preferences')??'{}');this.help=p.help??true;this.timezone=p.timezone??'Africa/Harare';}catch{} if(this.api.token)void this.restoreSession();}
   private alert(options:SweetAlertOptions){return Swal.fire({...options,target:this.dialog?.nativeElement.open?this.dialog.nativeElement:this.shareDialog?.nativeElement.open?this.shareDialog.nativeElement:document.body});}
   can(permission:string):boolean{return !!this.user?.permissions?.includes(permission);}
   visiblePage(id:string):boolean{if(id==='learning')return !!this.user?.features?.local_learning;if(id==='analytics')return this.can('report.analytics');if(['queues','sla'].includes(id))return this.can('task.manage');return id!=='workflows'&&id!=='directory'||id==='workflows'&&(this.can('workflow.design')||this.can('workflow.publish'))||id==='directory'&&(this.can('directory.manage')||this.can('security.manage'));}
-  title(id=this.page):string{return this.pages.find(p=>p.id===id)?.name??(id==='summary'?'Shared summary':'Ticket detail');}
+  title(id=this.page):string{if(id==='not-found')return 'Page unavailable';return this.pages.find(p=>p.id===id)?.name??(id==='summary'?'Shared summary':'Ticket detail');}
   label(key:string):string{if(key==='court-levels')return 'Court levels';return key.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());}
   date(value:any):string{if(!value)return '—';try{return new Intl.DateTimeFormat('en-ZW',{dateStyle:'medium',timeStyle:'short',timeZone:this.timezone}).format(new Date(value));}catch{return String(value);}}
   entries(object:any):[string,any][]{return Object.entries(object??{});}
@@ -89,16 +92,34 @@ export class App {
     if(this.newPassword!==this.confirmPassword){this.toast('New passwords do not match.','error');return;}
     this.busy=true;try{await this.api.post('/auth/password',{current_password:this.password,new_password:this.newPassword});this.api.clear();this.mustChange=false;this.password='';this.newPassword='';this.confirmPassword='';this.toast('Password changed. Sign in with your new password.');}catch(e){this.failed(e);}finally{this.busy=false;}
   }
-  async loadUser():Promise<void>{this.user=(await this.api.get('/me')).data;this.challenge=null;this.mustChange=false;await this.navigate('dashboard');}
-  async signOut():Promise<void>{if(this.filesUploading||this.filesSaving)return;this.helpPanel.close(false);clearTimeout(this.debounceTimer);++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.learning=null;this.learningQuery='';this.learningFamily='';this.analytics=null;this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.ticketFiles=[];this.draftFiles=[];this.pendingTicket=null;this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
-  async navigate(page:string):Promise<void>{if(this.filesUploading||this.filesSaving)return;clearTimeout(this.debounceTimer);++this.loadSerial;this.page=page;if(page==='tickets')this.ticketFilters={};this.mobileMenu=false;this.query='';this.status='';this.rows=[];this.next=null;this.error='';this.detail=null;this.summary=null;await this.load();}
+  async loadUser():Promise<void>{this.user=(await this.api.get('/me')).data;this.challenge=null;this.mustChange=false;this.api.rememberSession();await this.applyLocation();}
+  private async restoreSession():Promise<void>{this.busy=true;this.restoringSession=true;try{await this.loadUser();}catch{this.api.clear();this.user=null;}finally{this.busy=false;this.restoringSession=false;}}
+  @HostListener('window:popstate') async locationChanged():Promise<void>{if(location.pathname+location.search===this.currentUrl)return;if(this.filesUploading||this.filesSaving){this.writeLocation(this.currentUrl,'replace');return;}if(this.user)await this.applyLocation();}
+  private async applyLocation():Promise<void>{const route=readWorkspaceRoute();this.restoringLocation=true;this.closeModal();this.error='';try{
+    if(route.page==='not-found'||!this.visiblePage(route.page)){this.page='not-found';this.error=route.page==='not-found'?'This page does not exist.':'Your current account cannot open this page.';this.currentUrl=location.pathname+location.search;return;}
+    if(route.page==='detail'){await this.openTicket(route.id!,false);this.currentUrl=location.pathname+location.search;return;}
+    this.page=route.page;this.detail=null;this.summary=null;this.query=route.query['q']??'';this.status=route.query['status']??'';this.rows=[];this.next=null;this.mobileMenu=false;
+    if(route.resource)this.resource=route.resource;
+    const filters=['priority','department_id','province_id','station_id','requester','requester_id','owner_id'];this.ticketFilters=Object.fromEntries(filters.filter(key=>route.query[key]).map(key=>[key,route.query[key]]));
+    if(route.page==='analytics'){this.analyticsFilters={...this.ticketFilters,...(this.status?{status:this.status}:{})};this.analyticsDepartment='';this.analyticsPersonKind=route.query['owner_id']?'owner':'requester';this.analyticsPeople=[];this.analyticsPersonSearch='';}
+    if(route.page==='learning'){this.learningQuery=route.query['q']??'';this.learningFamily=route.query['family']??'';}
+    if(route.page==='dashboard'){this.dashboardScope=route.query['scope']??'personal';this.dashboardTarget=route.query['id']??'';}
+    if(route.page==='analytics')await Promise.all(['departments','provinces','stations'].filter(r=>!!this.analyticsFilters[r==='departments'?'department_id':r==='provinces'?'province_id':'station_id']).map(r=>this.reportScope(r)));await this.load();
+  }finally{this.restoringLocation=false;this.syncLocation();}}
+  private writeLocation(url:string,mode:'push'|'replace'='replace'):void{if(location.pathname+location.search!==url)history[mode==='push'?'pushState':'replaceState']({},'',url);this.currentUrl=url;}
+  private syncLocation(mode:'push'|'replace'='replace'):void{if(this.restoringLocation||!this.user||!PAGE_PATHS[this.page])return;let query:Record<string,string>={};
+    if(['tickets','tasks','queues','sla','workflows','directory','shared','reports'].includes(this.page))query={...(this.page==='tickets'?this.ticketFilters:{}),...(this.query?{q:this.query}:{}),...(this.status&&['tickets','tasks','queues','sla'].includes(this.page)?{status:this.status}:{})};
+    if(this.page==='analytics')query={...this.analyticsFilters,...(this.analyticsDepartment?{department_id:this.analyticsDepartment}:{})};if(this.page==='learning')query={q:this.learningQuery,family:this.learningFamily};if(this.page==='dashboard')query={scope:this.dashboardScope,...(this.dashboardTarget?{id:this.dashboardTarget}:{})};
+    this.writeLocation(workspaceUrl(this.page,query,undefined,this.resource),mode);document.title=this.title()+' | JSC Ticketing';}
+  async signOut():Promise<void>{if(this.filesUploading||this.filesSaving)return;this.helpPanel.close(false);clearTimeout(this.debounceTimer);clearTimeout(this.analyticsPersonTimer);++this.analyticsPersonSerial;++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.learning=null;this.learningQuery='';this.learningFamily='';this.analytics=null;this.analyticsPeople=[];this.analyticsPersonSearch='';this.analyticsPersonNext=null;clearTimeout(this.analyticsPersonTimer);this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.ticketFiles=[];this.draftFiles=[];this.pendingTicket=null;this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
+  async navigate(page:string,write=true):Promise<void>{if(this.filesUploading||this.filesSaving)return;clearTimeout(this.debounceTimer);++this.loadSerial;this.page=page;if(page==='tickets')this.ticketFilters={};this.mobileMenu=false;this.query='';this.status='';this.rows=[];this.next=null;this.error='';this.detail=null;this.summary=null;if(write)this.syncLocation('push');await this.load();}
   search():void{clearTimeout(this.debounceTimer);this.debounceTimer=setTimeout(()=>{void this.load();},250);}
   async load(more=false):Promise<void>{
-    if(['detail','summary'].includes(this.page))return;const serial=++this.loadSerial;this.loading=true;this.error='';
+    if(['detail','summary','not-found'].includes(this.page))return;this.syncLocation();const serial=++this.loadSerial;this.loading=true;this.error='';
     try{
       if(this.page==='dashboard'){if(['station','province','department'].includes(this.dashboardScope)&&!this.dashboardTarget){this.dashboard=null;return;}const result=await this.api.get('/dashboard',{scope:this.dashboardScope,...(this.dashboardTarget?{id:this.dashboardTarget}:{})});if(serial===this.loadSerial)this.dashboard=result.data;return;}
       if(this.page==='learning'){const [guide,result]=await Promise.all([this.api.get('/learning'),this.api.get('/learning/scenarios',{q:this.learningQuery,family:this.learningFamily,...(more&&this.next?{after:this.next}:{})})]);if(serial!==this.loadSerial)return;this.learning=guide.data;this.rows=more?[...this.rows,...result.data]:result.data;this.next=result.meta.next_after??null;return;}
-      if(this.page==='analytics'){const result=await this.api.get('/analytics',{...Object.fromEntries(Object.entries(this.analyticsFilters).filter(([_,value])=>value)),...(this.analyticsDepartment?{department_id:this.analyticsDepartment}:{})});if(serial===this.loadSerial)this.analytics=result.data;return;}
+      if(this.page==='analytics'){if((this.analyticsFilters['requester_id']||this.analyticsFilters['owner_id'])&&!this.analyticsPeople.length)await this.loadAnalyticsPeople();const result=await this.api.get('/analytics',{...Object.fromEntries(Object.entries(this.analyticsFilters).filter(([_,value])=>value)),...(this.analyticsDepartment?{department_id:this.analyticsDepartment}:{})});if(serial===this.loadSerial)this.analytics=result.data;return;}
       if(this.page==='preferences')return;
       if(this.page==='directory'&&!Object.keys(this.resourceSchema).length){this.resourceSchema=(await this.api.get('/admin/schema')).data;}
       const path=this.page==='tickets'?'/tickets':['tasks','queues','sla'].includes(this.page)?'/tasks':this.page==='workflows'?'/workflows':this.page==='directory'?'/admin/'+this.resource:this.page==='shared'?'/shared':this.page==='reports'?'/reports':'/notifications';
@@ -110,16 +131,17 @@ export class App {
       this.rows=more?[...this.rows,...result.data]:result.data;this.next=result.meta.next_cursor??result.meta.next_after??result.meta.next_before??null;
     }catch(e){if(serial===this.loadSerial)this.failed(e);}finally{if(serial===this.loadSerial)this.loading=false;}
   }
-  async openTicket(id:string):Promise<void>{
+  async openTicket(id:string,write=true):Promise<void>{
+    if(write)this.writeLocation(workspaceUrl('detail',{},id),'push');
     clearTimeout(this.debounceTimer);const serial=++this.loadSerial;this.summary=null;this.loading=true;this.error='';
     try{
       if(this.detail?.id!==id){this.commentRecipients=[];this.commentChoices=[];this.commentSearch='';this.note='';try{const saved=localStorage.getItem(this.draftKey('comment:'+id))??'';try{const parsed=JSON.parse(saved);this.note=parsed.note??'';this.commentRecipients=parsed.recipients??[];this.noteSensitivity=parsed.sensitivity??'public_internal';}catch{this.note=saved;}}catch{}this.ticketFiles=[];}
-      let detail:any;try{detail=(await this.api.get('/tickets/'+id)).data;}catch(error:any){if(error.status!==404)throw error;const summary=(await this.api.get('/tickets/'+id+'/summary')).data;if(serial!==this.loadSerial)return;this.summary=summary;this.detail=null;this.page='summary';return;}
-      if(serial!==this.loadSerial)return;this.detail=detail;this.page='detail';
+      let detail:any;try{detail=(await this.api.get('/tickets/'+id)).data;}catch(error:any){if(error.status!==404)throw error;const summary=(await this.api.get('/tickets/'+id+'/summary')).data;if(serial!==this.loadSerial)return;this.summary=summary;this.detail=null;this.page='summary';document.title=summary.reference+' | JSC Ticketing';return;}
+      if(serial!==this.loadSerial)return;this.detail=detail;this.page='detail';document.title=detail.reference+' | JSC Ticketing';
       const [tasks,events,comments,progress,files,members,flow]=await Promise.all([this.api.get('/tickets/'+id+'/tasks'),this.api.get('/tickets/'+id+'/timeline'),this.api.get('/tickets/'+id+'/comments'),this.api.get('/tickets/'+id+'/progress'),this.api.get('/tickets/'+id+'/attachments'),this.api.get('/tickets/'+id+'/participants'),this.api.get('/tickets/'+id+'/flow')]);
       if(serial!==this.loadSerial)return;
       this.ticketFiles=await this.fileDrafts.load(this.fileScope(id));if(serial!==this.loadSerial)return;this.ticketFlow=flow.data;this.tasks=tasks.data;this.taskNext=tasks.meta.next_after??null;this.events=events.data;this.eventNext=events.meta.next_after??null;this.comments=comments.data;this.commentNext=comments.meta.next_after??null;this.progress=progress.data;this.attachments=files.data;this.attachmentNext=files.meta.next_after??null;this.participants=members.data;this.participantNext=members.meta.next_after??null;
-    }catch(e){if(serial===this.loadSerial)this.failed(e);}finally{if(serial===this.loadSerial)this.loading=false;}
+    }catch(e){if(serial===this.loadSerial){if(!this.detail||this.detail.id!==id){this.page='not-found';this.detail=null;}this.failed(e);}}finally{if(serial===this.loadSerial)this.loading=false;}
   }
   async moreDetail(kind:'events'|'comments'|'tasks'):Promise<void>{
     const cursor=kind==='events'?this.eventNext:kind==='comments'?this.commentNext:this.taskNext;if(!cursor)return;
@@ -220,9 +242,16 @@ export class App {
   }
   async exportReport(format='csv',filters?:Record<string,string>):Promise<void>{try{await this.api.download('/reports/export',{...(filters??{...this.ticketFilters,...(this.query?{q:this.query}:{}),...(this.status?{status:this.status}:{})}),format});this.toast('Authorized '+format.toUpperCase()+' downloaded.');}catch(e){this.failed(e);}}
   async reportScope(resource:string,more=false):Promise<void>{try{const q:any={q:this.reportScopeQuery[resource]??''};if(more&&this.reportScopeNext[resource])q.after=this.reportScopeNext[resource];const r=await this.api.get('/reports/choices/'+resource,q);let rows=more?[...(this.reportScopeChoices[resource]??[]),...r.data]:r.data;const key=resource==='stations'?'station_id':resource==='provinces'?'province_id':'department_id';const selected=this.modal==='report'?this.draft.filters[key]:this.page==='analytics'?this.analyticsFilters[key]:this.dashboardTarget;rows=await this.preserveChoice('/reports/choices/'+resource,rows,selected);this.reportScopeChoices[resource]=rows;this.reportScopeNext[resource]=r.meta.next_after??null;}catch(e){this.failed(e);}}
+  async removeAnalyticsFilter(key:string):Promise<void>{delete this.analyticsFilters[key];await this.load();}
+  private analyticsPersonTimer:any;private analyticsPersonSerial=0;
+  searchAnalyticsPeople():void{clearTimeout(this.analyticsPersonTimer);this.analyticsPersonTimer=setTimeout(()=>void this.loadAnalyticsPeople(),250);}
+  async loadAnalyticsPeople(more=false):Promise<void>{const serial=++this.analyticsPersonSerial,actor=this.user?.id;try{const q:any={kind:this.analyticsPersonKind,q:this.analyticsPersonSearch};if(more&&this.analyticsPersonNext)q.after=this.analyticsPersonNext;const result=await this.api.get('/analytics/people',q);let rows=more?[...this.analyticsPeople,...result.data]:result.data;const id=this.analyticsFilters[this.analyticsPersonKind==='owner'?'owner_id':'requester_id'];if(id&&!rows.some((p:any)=>p.id===id)){const selected=(await this.api.get('/analytics/people',{kind:this.analyticsPersonKind,id})).data;rows=[...(selected.length?selected:[{id,name:id===this.user.id?this.user.display_name:'Selected staff member (no current matching data)'}]),...rows];}if(serial!==this.analyticsPersonSerial||actor!==this.user?.id)return;this.analyticsPeople=rows;this.analyticsPersonNext=result.meta.next_after??null;}catch(e){if(serial===this.analyticsPersonSerial&&actor===this.user?.id)this.failed(e);}}
+  async changeAnalyticsPerson():Promise<void>{delete this.analyticsFilters['owner_id'];delete this.analyticsFilters['requester_id'];delete this.analyticsFilters['requester'];this.analyticsPersonSearch='';this.analyticsPeople=[];await Promise.all([this.loadAnalyticsPeople(),this.load()]);}
+  async selectAnalyticsPerson(id:string):Promise<void>{delete this.analyticsFilters['requester'];delete this.analyticsFilters['owner_id'];delete this.analyticsFilters['requester_id'];if(id)this.analyticsFilters[this.analyticsPersonKind==='owner'?'owner_id':'requester_id']=id;await this.load();}
+  async changeDirectoryResource():Promise<void>{this.query='';this.syncLocation('push');await this.load();}
   async changeDashboardScope():Promise<void>{this.dashboardTarget='';this.dashboard=null;if(['station','province','department'].includes(this.dashboardScope))await this.reportScope(this.dashboardScope==='province'?'provinces':this.dashboardScope+'s');else await this.load();}
   async drillDown(status=''):Promise<void>{const filters:Record<string,string>={};if(this.dashboardScope==='personal')filters['requester']='me';if(this.dashboardTarget)filters[this.dashboardScope+'_id']=this.dashboardTarget;await this.navigate('tickets');this.ticketFilters=filters;this.status=status;await this.load();}
-  filterLabel(key:string,value:string):string{if(key.endsWith('_id')){const resource=key==='station_id'?'stations':key==='province_id'?'provinces':'departments';return(this.reportScopeChoices[resource]??[]).find(r=>r.id===value)?.name??'Selected '+key.replace('_id','');}return value==='me'?'My requests':this.label(value);}
+  filterLabel(key:string,value:string):string{if(['owner_id','requester_id'].includes(key))return this.analyticsPeople.find(p=>p.id===value)?.name??(value===this.user.id?this.user.display_name:'Selected staff member');if(key.endsWith('_id')){const resource=key==='station_id'?'stations':key==='province_id'?'provinces':'departments';return(this.reportScopeChoices[resource]??[]).find(r=>r.id===value)?.name??'Selected '+key.replace('_id','');}return value==='me'?'My requests':this.label(value);}
   removeTicketFilter(key:string):void{delete this.ticketFilters[key];void this.load();}
   async editReport(row?:any):Promise<void>{this.modal='report';this.modalTitle=row?'Edit report':'Save report';let value=row?structuredClone(row):{name:'',filters:{...this.ticketFilters,...(this.query?{q:this.query}:{}),...(this.status?{status:this.status}:{})},active:true,reason:''};try{value=JSON.parse(localStorage.getItem(this.draftKey('report:'+(row?.id??'new')))??'null')??value;}catch{}this.draft=value;this.draft.reason=this.draft.reason??'';this.showModal();await Promise.all(['stations','provinces','departments'].map(resource=>this.reportScope(resource)));}
   async saveReport():Promise<void>{this.busy=true;this.remember();try{const filters=Object.fromEntries(Object.entries(this.draft.filters).filter(([_,value])=>value!==''));await this.api.post('/reports'+(this.draft.id?'/'+this.draft.id:''),{name:this.draft.name,filters,active:true,reason:this.draft.reason},this.draft.id?Number(this.draft.version):undefined,this.draft.id?'PUT':'POST');localStorage.removeItem(this.draftKey('report:'+(this.draft.id??'new')));this.dialog?.nativeElement.close();this.modal='';this.toast('Report filters saved. Results always use current access.');await this.navigate('reports');}catch(e){this.failed(e);}finally{this.busy=false;}}

@@ -7,6 +7,8 @@ export interface Envelope<T=any> { status:string;code:number;message:string;data
 export class Api {
   private http=inject(HttpClient);
   token='';
+  constructor(){try{this.token=sessionStorage.getItem('jsc-session')??'';}catch{}}
+  rememberSession():void{try{if(this.token)sessionStorage.setItem('jsc-session',this.token);}catch{}}
   private intents=new Map<string,string>();
   async get<T=any>(path:string,query:Record<string,string>={}):Promise<Envelope<T>> {
     return firstValueFrom(this.http.get<Envelope<T>>('/api/v1'+path,{headers:this.headers(),params:new HttpParams({fromObject:query})}));
@@ -37,6 +39,6 @@ export class Api {
     const blob=await firstValueFrom(this.http.get('/api/v1'+path,{headers:this.headers(),params:query,responseType:'blob'}));
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=query['format']==='pdf'?'jsc-tickets.pdf':'jsc-tickets.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  clear():void{this.token='';this.intents.clear();}
+  clear():void{this.token='';this.intents.clear();try{sessionStorage.removeItem('jsc-session');}catch{}}
   private headers():HttpHeaders{return new HttpHeaders(this.token?{Authorization:'Bearer '+this.token}:{});}
 }

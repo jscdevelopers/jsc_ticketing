@@ -38,9 +38,10 @@
 ## Analytics
 
 - Head/deputy IT example accounts see department-scoped charts. Secretary and Deputy Secretary see their explicitly granted national scope.
-- **Analytics** contains 18 charts: status, priority, department, station, province, category, backlog age, resolution outcomes, current SLA exposure, escalation incidence, interventions, reopened work, monthly arrivals, average completion hours, current primary owners, current primary stages, monthly closures and weekly arrivals.
-- Filter by status, priority, department, province or station. Status and priority bars open matching tickets. Every query applies both current read and analytics grants; filtering cannot widen authority.
-- Group charts show at most ten groups, as labelled. Current owner/stage charts count a parallel ticket once using its earliest active task. Completion times use calendar hours for the current completed run. Monthly/weekly charts show periods with data; they are not an all-period historical SLA reconstruction.
+- **Analytics** contains 24 charts. The original measures are: status, priority, department, station, province, category, backlog age, resolution outcomes, current SLA exposure, escalation incidence, interventions, reopened work, monthly arrivals, average completion hours, current primary owners, current primary stages, monthly closures and weekly arrivals.
+- Additional measures cover staff requesters, final completing officers, provincial open work, department overdue work and completion averages by province/department. Choose horizontal/column bars, line, area, pie, doughnut, radar or polar views; exact tables remain available.
+- Filter by status, priority, department, province, station, requester or current owner. Status and priority bars open matching tickets. Every query applies both current read and analytics grants; filtering cannot widen authority.
+- Group charts show at most ten groups, as labelled. Current owner/stage charts count a parallel ticket once using its earliest active task. Completion times use calendar hours for the current completed run. Monthly/weekly charts include their full UTC period window with zero matching stored counts where appropriate; they are not an all-period historical SLA reconstruction.
 
 ## Local setup and accounts
 

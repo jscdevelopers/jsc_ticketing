@@ -13,6 +13,7 @@
 3. Review the still image. **Retake** starts a new preview; **Use photo** adds the JPEG to the queue. **Cancel**, Close or Escape discards the unselected capture.
 4. Submit the ticket or upload its selected files normally.
 
+- Temporary camera startup/reopen errors receive at most two short retries. Denied permission stops immediately.
 - The app requests video without audio. Capture, cancellation, dialog closure and navigation stop active camera tracks. If permission finishes after the dialog closes, the returned stream is stopped too.
 - Captures are JPEG images, scaled to at most 1920 pixels wide. They receive the same upload, classification, authorization and checking rules as selected files.
 - **Use device camera** offers the browser's native capture input, preferring the rear camera on supported mobile devices. Browsers may open a file/photo picker instead. It also allows a saved photo when live capture is unavailable.

@@ -87,6 +87,7 @@ final class Application
             })->middleware($secure);
             $router->get('/learning',fn(Request$r)=>Response::json((new \App\Support\LearningGuide($this->db()))->overview($r->user['id'])))->middleware($secure);
             $router->get('/learning/scenarios',fn(Request$r)=>Response::json((new \App\Support\LearningGuide($this->db()))->listing($r->user['id'],$r->query)))->middleware($secure);
+            $router->get('/analytics/people',fn(Request$r)=>Response::json((new \App\Tickets\Analytics($this->db()))->people($r->user['id'],$r->query)))->middleware($secure);
             $router->get('/analytics',fn(Request$r)=>Response::json((new \App\Tickets\Analytics($this->db()))->dashboard($r->user['id'],$r->query)))->middleware($secure);
             $router->get('/dashboard',fn(Request $r)=>Response::json((new Reporting($this->db()))->dashboard($r->user['id'],$r->query)))->middleware($secure);
             $router->get('/notifications',fn(Request $r)=>Response::json((new Reporting($this->db()))->notifications($r->user['id'],$r->query)))->middleware($secure);

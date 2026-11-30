@@ -66,7 +66,7 @@ try{
             $notice->beginTransaction();try{App\Support\Sql::run($notice,'UPDATE app_users SET active=false WHERE id=?',[$hardware]);expect(false,'actor lifecycle changes must still serialize');}catch(PDOException$error){expect($error->getCode()==='55P03','actor mutation lock still blocks concurrent account changes');}finally{if($notice->inTransaction())$notice->rollBack();}
         }finally{if($notice->inTransaction())$notice->rollBack();}return['ticket_id'=>$itTicket['id']];
     },static function(array$result):void{});
-    $itAnalytics=new App\Tickets\Analytics($db);$headAnalytics=$itAnalytics->dashboard($head,[]);expect(count($headAnalytics['charts'])===18&&$headAnalytics['total']>=6,'department head has 18 scoped operational charts');
+    $itAnalytics=new App\Tickets\Analytics($db);$headAnalytics=$itAnalytics->dashboard($head,[]);expect(count($headAnalytics['charts'])===24&&$headAnalytics['total']>=6,'department head has 24 scoped operational charts');
     $ictDepartment=sql("SELECT id FROM departments WHERE code='ICT'")->fetchColumn();
     expect($headAnalytics['total']===(int)sql('SELECT count(*) FROM tickets WHERE responsible_department_id=? AND confidentiality=\'internal\'',[$ictDepartment])->fetchColumn(),'department analytics exclude other departments and uncleared data');
     expect($itAnalytics->dashboard($secretary,[])['total']===(int)sql('SELECT count(*) FROM tickets')->fetchColumn(),'Secretary analytics cover all explicitly authorized national records');

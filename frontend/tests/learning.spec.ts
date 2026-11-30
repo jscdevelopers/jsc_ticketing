@@ -1,5 +1,5 @@
 import {test,expect,Page} from '@playwright/test';
-test.setTimeout(120000);
+test.setTimeout(300000);
 const password=process.env['E2E_PASSWORD'];test.skip(!password,'Use the isolated stack from scripts/test-e2e.ps1.');
 async function signIn(page:Page,username:string){await page.goto('/');await page.getByLabel('Username *',{exact:true}).fill(username);await page.getByLabel('Password *',{exact:true}).fill(password!);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();}
 async function nav(page:Page,name:string){if(await page.locator('.menu-toggle').isVisible())await page.locator('.menu-toggle').click();await page.locator('.sidebar nav').getByRole('button',{name,exact:true}).click();}

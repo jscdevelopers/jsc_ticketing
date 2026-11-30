@@ -53,7 +53,8 @@ Offline opens at **http://127.0.0.1:8187** with a separate database, private fil
 - Visual flowchart editing with multi-person stage audiences, automatic station assignment, provincial escalation, category-based specialist dispatch and audited senior takeover.
 - Full-width responsive ticket journeys with balanced stage cards, assigned names/roles/deadlines, inline detail and connected route arrows, without a nested scrolling canvas. Authorized stage actions use clear outcome/destination labels, separately from View-only route previews.
 - Local test scenarios covering IT repair, provincial escalation, four specialist routes, manual dispatch, senior intervention, executive commentary and nine departmental services; repeatable editable requests preserve existing work.
-- Eighteen scoped leadership analytics charts, location/status/priority filters, ticket drill-downs and directed comment notifications, including Secretary commentary after closure.
+- Twenty-four scoped leadership analytics charts with eight visual styles, location/status/priority filters, ticket drill-downs and directed comment notifications, including Secretary commentary after closure.
+- [Page URLs and analytics](docs/navigation_analytics.md): refresh recovery, Back/Forward, tab-scoped sessions, shareable ticket URLs, and requester/current-owner filters alongside geographic/service filters.
 - Guided workflow drafts, validation/simulation, independent publication, immutable versions, conditional routing, task pools, parallel ALL/ANY/quorum joins and timers.
 - Atomic claims, release/reassignment, candidate refresh, SLA pause/resume, rejection, withdrawal and historical reopen runs.
 - Summary-only CC/watchers, privacy classification, scoped dashboard counts, manager queues/SLA monitor, saved reports and bounded CSV/PDF exports and an idempotent background worker.
