@@ -54,3 +54,14 @@ Contextual help acceptance (30 November 2026):
 - The updated frontend was installed in development (8180) and offline (8187); both served the verified bundle and passed API readiness. Backend runtime and existing credentials/data were retained.
 
 See [contextual help](contextual_help.md) for usage and content maintenance.
+
+
+Responsive workflow journey acceptance (30 November 2026):
+
+- The journey now spans the ticket width. Recorded-stage cards use balanced rows, prioritize active work and show at most four initial stages on narrow screens or eight on larger screens; Show all expands history in normal document flow. Stage details open inline instead of a floating tooltip.
+- Full route uses a responsive card grid with arrows drawn from the actual published connections. Selecting a stage highlights its incoming/outgoing paths and exposes labelled next-step buttons. Neither ticket view has a nested scrolling canvas. The workflow designer retains its editable canvas.
+- Cards include the actual claimant name, current responsible role, status and available deadline. Future stages show their configured role/department and remain unassigned until claimed. The backend retains ticket-detail authorization and does not expose configured personnel audiences.
+- The 605-check Windows PostgreSQL/HTTP suite passed, including route-owner/role/deadline authorization and the concurrent notification/account-lock regression. Actor mutations now use NO KEY UPDATE so notification foreign-key checks do not form a task-action deadlock; account changes still serialize.
+- Angular production build, strict TypeScript and all 70 PHP syntax checks passed. The verified UI and backend were installed in development (8180) and offline (8187), and local route data/readiness checks passed without changing credentials or schema.
+
+- All 20 real-backend desktop/mobile Chrome checks passed. Journey coverage includes 14 recorded stages with parallel history, retained active work, four/eight-stage compact limits, balanced desktop rows, inline details, Show all/compact, 11 published stages despite extreme saved canvas coordinates, actual claimant/future unassigned labels, highlighted SVG connections and no page overflow or nested journey scrollbars. Representative desktop/mobile screenshots were inspected.

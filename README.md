@@ -46,6 +46,7 @@ Offline opens at **http://127.0.0.1:8187** with a separate database, private fil
 - Effective postings, explicit role/scope grants, separate sensitive clearance and audited organization administration.
 - Versioned intake forms, saved drafts, private quarantined attachments, comments and requester information replies.
 - Visual flowchart editing with multi-person stage audiences, automatic station assignment, provincial escalation, category-based specialist dispatch and audited senior takeover.
+- Full-width responsive ticket journeys with balanced stage cards, assigned names/roles/deadlines, inline detail and connected route arrows, without a nested scrolling canvas.
 - Eighteen scoped leadership analytics charts, location/status/priority filters, ticket drill-downs and directed comment notifications, including Secretary commentary after closure.
 - Guided workflow drafts, validation/simulation, independent publication, immutable versions, conditional routing, task pools, parallel ALL/ANY/quorum joins and timers.
 - Atomic claims, release/reassignment, candidate refresh, SLA pause/resume, rejection, withdrawal and historical reopen runs.

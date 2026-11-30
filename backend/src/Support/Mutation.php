@@ -17,7 +17,8 @@ final class Mutation
         $db->beginTransaction();
         try {
             Sql::run($db,"SELECT set_config('app.actor_user_id',?,true)",[$actor]);
-            if (!Sql::run($db,'SELECT id FROM app_users WHERE id=? AND active FOR UPDATE',[$actor])->fetchColumn()) {
+            // Serialize actor mutations without blocking notification foreign-key KEY SHARE locks.
+            if (!Sql::run($db,'SELECT id FROM app_users WHERE id=? AND active FOR NO KEY UPDATE',[$actor])->fetchColumn()) {
                 throw new ApiException(401,'authentication_required','Sign in is required.');
             }
             $previous = Sql::run($db,'SELECT * FROM idempotency_requests WHERE actor_user_id=? AND operation=? AND request_key=? FOR UPDATE',[$actor,$operation,$key])->fetch();

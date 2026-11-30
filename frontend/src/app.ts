@@ -5,6 +5,7 @@ import Swal from 'sweetalert2/dist/sweetalert2.esm.all.js';
 import type { SweetAlertOptions } from 'sweetalert2';
 import { Api } from './api';
 import {Flowchart} from './flowchart';
+import {TicketJourney} from './ticket-journey';
 import {Info,HelpPanel,HelpState,HeadingHelp,helpButton} from './help';
 
 @Directive({selector:'input,select,textarea',standalone:true})
@@ -22,7 +23,7 @@ export class FormLabel implements AfterViewInit,OnDestroy {
   ngOnDestroy(){this.cleanup?.();}
 }
 
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp,TicketJourney],templateUrl:'./app.html'})
 export class App {
   api=inject(Api);helpPanel=inject(HelpState);
   @ViewChild('shareDialog') shareDialog?:ElementRef<HTMLDialogElement>;
