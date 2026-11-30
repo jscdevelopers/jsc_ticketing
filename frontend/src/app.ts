@@ -1,27 +1,30 @@
-import { Component, Directive, AfterViewInit, ElementRef, ViewChild, inject, Input } from '@angular/core';
+import { Component, Directive, AfterViewInit, ElementRef, ViewChild, inject, Input, OnDestroy, Injector, runInInjectionContext } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import Swal from 'sweetalert2/dist/sweetalert2.esm.all.js';
 import type { SweetAlertOptions } from 'sweetalert2';
 import { Api } from './api';
 import {Flowchart} from './flowchart';
-
-@Component({selector:'app-info',standalone:true,template:`<span class="info-wrap"><button type="button" class="info" [attr.aria-label]="text" [attr.aria-describedby]="id"><i aria-hidden="true" class="bi bi-info-circle"></i></button><span role="tooltip" class="info-popover" [id]="id">{{text}}</span></span>`})
-export class Info { @Input() text='';id='info-'+crypto.randomUUID(); }
+import {Info,HelpPanel,HelpState,HeadingHelp,helpButton} from './help';
 
 @Directive({selector:'input,select,textarea',standalone:true})
-export class FormLabel implements AfterViewInit {
+export class FormLabel implements AfterViewInit,OnDestroy {
+  private help=inject(HelpState);private injector=inject(Injector);private cleanup?:()=>void;
   private element=inject(ElementRef<HTMLInputElement>);
   ngAfterViewInit():void{
-    const input=this.element.nativeElement;if(input.closest('label')||input.hasAttribute('aria-label'))return;
-    const previous=input.previousElementSibling;
-    if(previous?.tagName==='LABEL'){if(!input.id)input.id='field-'+crypto.randomUUID();(previous as HTMLLabelElement).htmlFor=input.id;}
+    const input=this.element.nativeElement;
+    if(!input.closest('label')&&!input.hasAttribute('aria-label')){const previous=input.previousElementSibling;if(previous?.tagName==='LABEL'){if(!input.id)input.id='field-'+crypto.randomUUID();(previous as HTMLLabelElement).htmlFor=input.id;}}
+    if(input.closest('.login-card'))return;
+    const label=input.labels?.[0];const anchor=label??input;
+    // Unlabelled search inputs use their concrete accessible label. Never read the input value.
+    this.cleanup=runInInjectionContext(this.injector,()=>helpButton(anchor,this.help,()=>{if(!label)return input.getAttribute('aria-label')??input.name;const copy=label.cloneNode(true)as HTMLElement;copy.querySelectorAll('.badge').forEach(el=>el.remove());return copy.textContent??'';},input.name||input.id,input));
   }
+  ngOnDestroy(){this.cleanup?.();}
 }
 
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp],templateUrl:'./app.html'})
 export class App {
-  api=inject(Api);
+  api=inject(Api);helpPanel=inject(HelpState);
   @ViewChild('shareDialog') shareDialog?:ElementRef<HTMLDialogElement>;
   @ViewChild('formDialog') dialog?:ElementRef<HTMLDialogElement>;
   user:any=null;page='dashboard';busy=false;loading=false;error='';mobileMenu=false;
@@ -49,7 +52,8 @@ export class App {
   resources=['court-levels','provinces','stations','departments','positions','users','assignments','categories','user-roles','scope-grants','roles','permissions','audit'];
   wizardSteps=['Basics','Form','Routing','Stages','Policies','Simulation','Review'];
   nodeTypes=['task','claim_pool','approval','decision','route','parallel_fork','parallel_join','request_info','timer','escalation','notification','webhook','resolve','close','end'];
-  constructor(){try{const p=JSON.parse(localStorage.getItem('jsc-preferences')??'{}');this.help=p.help??true;this.timezone=p.timezone??'Africa/Harare';}catch{} }
+  helpContext():string{if(!this.user)return 'login';if(this.shareDialog?.nativeElement.open)return 'sharing';if(this.modal==='workflow')return 'workflow:'+this.wizardStep;if(this.modal==='record')return 'record:'+this.resource;if(this.modal==='ticket')return 'ticket-form';if(this.modal==='report')return 'report-form';return this.page==='directory'?'directory:'+this.resource:this.page;}
+  constructor(){this.helpPanel.context=()=>this.helpContext();try{const p=JSON.parse(localStorage.getItem('jsc-preferences')??'{}');this.help=p.help??true;this.timezone=p.timezone??'Africa/Harare';}catch{} }
   private alert(options:SweetAlertOptions){return Swal.fire({...options,target:this.dialog?.nativeElement.open?this.dialog.nativeElement:this.shareDialog?.nativeElement.open?this.shareDialog.nativeElement:document.body});}
   can(permission:string):boolean{return !!this.user?.permissions?.includes(permission);}
   visiblePage(id:string):boolean{if(id==='analytics')return this.can('report.analytics');if(['queues','sla'].includes(id))return this.can('task.manage');return id!=='workflows'&&id!=='directory'||id==='workflows'&&(this.can('workflow.design')||this.can('workflow.publish'))||id==='directory'&&(this.can('directory.manage')||this.can('security.manage'));}
@@ -81,7 +85,7 @@ export class App {
     this.busy=true;try{await this.api.post('/auth/password',{current_password:this.password,new_password:this.newPassword});this.api.clear();this.mustChange=false;this.password='';this.newPassword='';this.confirmPassword='';this.toast('Password changed. Sign in with your new password.');}catch(e){this.failed(e);}finally{this.busy=false;}
   }
   async loadUser():Promise<void>{this.user=(await this.api.get('/me')).data;this.challenge=null;this.mustChange=false;await this.navigate('dashboard');}
-  async signOut():Promise<void>{clearTimeout(this.debounceTimer);++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.analytics=null;this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
+  async signOut():Promise<void>{this.helpPanel.close(false);clearTimeout(this.debounceTimer);++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.analytics=null;this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
   async navigate(page:string):Promise<void>{clearTimeout(this.debounceTimer);++this.loadSerial;this.page=page;if(page==='tickets')this.ticketFilters={};this.mobileMenu=false;this.query='';this.status='';this.rows=[];this.next=null;this.error='';this.detail=null;this.summary=null;await this.load();}
   search():void{clearTimeout(this.debounceTimer);this.debounceTimer=setTimeout(()=>{void this.load();},250);}
   async load(more=false):Promise<void>{

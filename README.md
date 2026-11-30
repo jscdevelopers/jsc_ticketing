@@ -53,6 +53,7 @@ Offline opens at **http://127.0.0.1:8187** with a separate database, private fil
 - Calendar/default CC policy editor, bounded send-back, publisher-only review, version-change summaries and scope dashboard drill-downs.
 - Consistent local database/private-file backup and isolated restore verification.
 - Responsive operations UI with keyboard labels, Bootstrap icons, confirmations, toasts and focusable workflow stages.
+- [Contextual help sidebar](docs/contextual_help.md): click page, section or field information icons for searchable guidance, including forms, workflow settings, administration and analytics.
 
 See [local operations and limitations](docs/local_operations.md), [environment profiles](docs/environments.md), [architecture findings](docs/implementation_findings.md), [intake](docs/intake.md) and [executed validation](docs/validation.md). The full blueprint acceptance gate is not yet complete; outstanding items are recorded explicitly.
 

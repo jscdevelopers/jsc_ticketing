@@ -1,0 +1,28 @@
+import {test,expect,Page} from '@playwright/test';
+const password=process.env['E2E_PASSWORD'];
+test.skip(!password,'Use scripts/test-e2e.ps1 with disposable fixtures.');
+test.setTimeout(120000);
+async function signIn(page:Page,username:string){await page.goto('/');await page.getByLabel('Username *',{exact:true}).fill(username);await page.getByLabel('Password *',{exact:true}).fill(password!);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();}
+async function nav(page:Page,name:string){const toggle=page.locator('.menu-toggle');if(await toggle.isVisible())await toggle.click();await page.locator('.sidebar nav').getByRole('button',{name,exact:true}).click();}
+const panel=(page:Page)=>page.getByRole('complementary',{name:'Contextual help',exact:true});
+
+test('context help explains operational pages, searches, closes with focus and respects preferences',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await signIn(page,'manager.qa');
+ const open=page.getByRole('button',{name:'Open page help',exact:true});await open.click();await expect(panel(page)).toBeVisible();await expect(panel(page).getByRole('heading',{name:'Overview',exact:true})).toBeFocused();
+ await page.getByLabel('Find in this page guide',{exact:true}).fill('not-a-matching-help-term');await expect(panel(page).getByText(/No explanation matches/)).toBeVisible();await page.getByRole('button',{name:'Show all sections',exact:true}).click();await page.keyboard.press('Escape');await expect(panel(page)).toBeHidden();await expect(open).toBeFocused();
+ for(const[name,title]of [['My tickets','My tickets'],['My actions','My actions'],['Shared with me','Shared with me'],['Work queues','Work queues'],['SLA monitor','SLA monitor'],['Analytics','Analytics'],['Reports','Reports'],['Notifications','Notifications'],['Preferences','Workspace preferences']]){
+  await nav(page,name);await open.click();await expect(panel(page).getByRole('heading',{name:title,exact:true})).toBeVisible();await expect(panel(page).locator('.help-section')).not.toHaveCount(0);await page.keyboard.press('Escape');
+ }
+ await page.getByLabel('Show contextual help icons',{exact:true}).uncheck();await page.getByRole('button',{name:'Save preferences',exact:true}).click();await expect(page.locator('.context-info:visible')).toHaveCount(0);await open.click();await expect(panel(page)).toBeVisible();await page.keyboard.press('Escape');await page.getByLabel('Show contextual help icons',{exact:true}).check();await page.getByRole('button',{name:'Save preferences',exact:true}).click();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(errors).toEqual([]);
+});
+
+test('field and workflow help works above native dialogs without losing drafts or closing the form',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await signIn(page,'requester.qa');await page.getByRole('button',{name:'New ticket',exact:true}).click();
+ const subject='Help retains this unfinished request';await page.getByLabel('Subject *',{exact:true}).fill(subject);const trigger=page.getByRole('button',{name:'Help for Subject',exact:true});await trigger.click();await expect(panel(page)).toBeVisible();await expect(panel(page).getByRole('heading',{name:'New ticket',exact:true})).toBeVisible();await expect(panel(page).locator('.help-selected')).toContainText('3–255 characters');await page.keyboard.press('Escape');await expect(page.locator('dialog[open]')).toHaveCount(1);await expect(trigger).toBeFocused();await expect(page.getByLabel('Subject *',{exact:true})).toHaveValue(subject);await page.getByRole('button',{name:/Close .* keep draft/}).click();await page.getByRole('button',{name:'Sign out',exact:true}).click();
+ await signIn(page,'admin.qa');await nav(page,'Administration');await page.getByLabel('Record type',{exact:true}).selectOption('scope-grants');await page.getByRole('button',{name:'Open page help',exact:true}).click();await expect(panel(page).getByRole('heading',{name:'Scope grants',exact:true,level:2})).toBeVisible();await page.keyboard.press('Escape');
+ await nav(page,'Workflows');await page.getByRole('button',{name:'New workflow',exact:true}).click();await page.getByRole('button',{name:'Stages',exact:true}).click();await page.getByRole('button',{name:'Help for Workflow draft',exact:true}).or(page.getByRole('button',{name:'Help for New workflow',exact:true})).click();await expect(panel(page).getByRole('heading',{name:'Workflow: Stages',exact:true})).toBeVisible();await page.getByLabel('Find in this page guide',{exact:true}).fill('intervention');await expect(panel(page).getByRole('heading',{name:'Multiple positions, people and intervention groups',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('dialog[open]')).toHaveCount(1);
+ // Simulate a disabled review fieldset to verify that help itself remains keyboard-operable.
+ await page.locator('fieldset.workflow-fields').evaluate(el=>(el as HTMLFieldSetElement).disabled=true);const readonlyHelp=page.locator('.node-card').nth(1).getByRole('button',{name:'Help for Stage name',exact:true});await readonlyHelp.focus();await readonlyHelp.press('Enter');await expect(panel(page)).toBeVisible();await expect(panel(page).locator('.help-selected')).toContainText('Stage name');await page.keyboard.press('Escape');await expect(readonlyHelp).toBeFocused();await expect(page.locator('dialog[open]')).toHaveCount(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(errors).toEqual([]);
+});

@@ -1,4 +1,6 @@
-# Executed local validation - 27 November 2026
+# Executed local validation
+
+Full-system baseline: 27 November 2026. The contextual help release was verified on 30 November 2026; its results are recorded below.
 
 | Check | Verified result |
 | --- | --- |
@@ -42,3 +44,13 @@ IT workflow acceptance (27 November 2026):
 - Final PHP syntax, Composer strict validation, 12 blueprint tests, Angular build, zero-vulnerability npm audit and offline/development/production Compose configuration checks passed. Both local web/API/worker stacks were healthy after the update.
 
 See [IT workflow operating guide](it_workflow.md) for role accounts, private credential locations and configuration steps. These results establish the tested local workflows; public deployment and external services remain unverified.
+
+
+Contextual help acceptance (30 November 2026):
+
+- Angular production build and strict TypeScript checks passed (approximately 652 kB initial bundle). No dependencies, backend authorization or database schema were changed.
+- All 18 real-backend Chrome browser checks passed at 1440px and 320px. The added checks cover page guides, search/no-match/reset, help preferences, keyboard focus return, Escape closing only Help, native-dialog help, preservation of unfinished ticket input and workflow stage explanations. Existing routing, analytics, privacy, sharing, reporting and intake checks also passed.
+- Coverage checks confirmed 51 page/form/directory/workflow contexts and explanations for all 18 analytics charts. Visible field helpers retain label associations and read labels/validation attributes, not entered values. Read-only workflow fieldset help remains keyboard accessible.
+- The updated frontend was installed in development (8180) and offline (8187); both served the verified bundle and passed API readiness. Backend runtime and existing credentials/data were retained.
+
+See [contextual help](contextual_help.md) for usage and content maintenance.
