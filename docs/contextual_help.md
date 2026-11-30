@@ -11,3 +11,5 @@
 - **Preferences → Show contextual help icons** controls inline icons and is enabled by default. Save the preference to retain it in this browser. The top-bar Help control remains available when inline icons are hidden.
 
 Content is maintained in `frontend/src/help-content.ts`. Panel behavior and automatic heading/label helpers are in `frontend/src/help.ts`; the existing label directive wires field explanations without changing accessible field names or label associations. Help describes current controls and grants no authority.
+
+The local **Test scenarios** guide explains the IT structure, role switching, authorized worked examples, fresh request drafts, repeating tests and the difference between work actions and route previews. See [testing scenarios](testing_scenarios.md).

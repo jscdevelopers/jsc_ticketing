@@ -27,9 +27,11 @@ final class Collaboration
         if(($definition['engine']??'')!=='workflow-v1')return['nodes'=>[],'edges'=>[]];
         $stages=[];foreach($this->progress($actor,$ticket)as$stage)$stages[$stage['node_id']]=$stage;
         $directory=Sql::run($this->db,"SELECT node->>'id' AS node_id,d.name AS department_name,p.title AS position_title FROM workflow_versions w CROSS JOIN LATERAL jsonb_array_elements(w.definition->'nodes') node LEFT JOIN departments d ON d.id=CAST(node->'config'->>'department_id' AS uuid) LEFT JOIN positions p ON p.id=CAST(node->'config'->>'position_id' AS uuid) WHERE w.id=?",[$detail['workflow_version_id']])->fetchAll();$labels=array_column($directory,null,'node_id');
+        $actions=[];$service=new \App\Workflow\TaskService($this->db);$nodes=array_column($definition['nodes'],null,'id');
+        foreach(Sql::run($this->db,"SELECT ti.*,e.node_type,e.context FROM task_instances ti JOIN workflow_executions e ON e.id=ti.execution_id WHERE ti.ticket_id=? AND e.run_number=? AND ti.status IN ('offered','claimed','in_progress','blocked') ORDER BY e.sequence_no LIMIT 200",[$ticket,$detail['run_number']])->fetchAll()as$task)$actions[$task['node_id']]=$service->options($actor,$task,$nodes);
         return['nodes'=>array_map(static fn($node)=>['id'=>$node['id'],'type'=>$node['type'],'label'=>$node['label'],'status'=>$stages[$node['id']]['task_status']??$stages[$node['id']]['status']??'Not reached',
             'owner_name'=>$stages[$node['id']]['claimant']??null,'position_title'=>$labels[$node['id']]['position_title']??null,'department_name'=>$labels[$node['id']]['department_name']??null,'due_at'=>$stages[$node['id']]['task_due_at']??$stages[$node['id']]['due_at']??null,
-            'config'=>array_intersect_key($node['config']??[],array_flip(['scope','assignment_mode','escalate_to','redirect_targets'])),'layout'=>$node['layout']??null],$definition['nodes']),'edges'=>$definition['edges']];
+            'actions'=>$actions[$node['id']]??[],'config'=>array_intersect_key($node['config']??[],array_flip(['scope','assignment_mode','escalate_to','redirect_targets','redirect_only','complete_label'])),'layout'=>$node['layout']??null],$definition['nodes']),'edges'=>$definition['edges']];
     }
 
     public function recipients(string$actor,string$ticket,array$query):array

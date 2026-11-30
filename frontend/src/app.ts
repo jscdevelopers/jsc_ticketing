@@ -6,6 +6,7 @@ import type { SweetAlertOptions } from 'sweetalert2';
 import { Api } from './api';
 import {Flowchart} from './flowchart';
 import {TicketJourney} from './ticket-journey';
+import {Learning} from './learning';
 import {Info,HelpPanel,HelpState,HeadingHelp,helpButton} from './help';
 
 @Directive({selector:'input,select,textarea',standalone:true})
@@ -23,7 +24,7 @@ export class FormLabel implements AfterViewInit,OnDestroy {
   ngOnDestroy(){this.cleanup?.();}
 }
 
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp,TicketJourney],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp,TicketJourney,Learning],templateUrl:'./app.html'})
 export class App {
   api=inject(Api);helpPanel=inject(HelpState);
   @ViewChild('shareDialog') shareDialog?:ElementRef<HTMLDialogElement>;
@@ -42,6 +43,7 @@ export class App {
   ticketFilters:Record<string,string>={};reportScopeChoices:Record<string,any[]>={};reportScopeNext:Record<string,string|null>={};reportScopeQuery:Record<string,string>={};dashboardTarget='';
   resource='provinces';resourceSchema:Record<string,Record<string,string>>={};recordFields:{key:string;type:string}[]=[];
   references:Record<string,any[]>={};refQueries:Record<string,string>={};refNext:Record<string,string|null>={};
+  learning:any=null;learningQuery='';learningFamily='';
   selectedNode='';analytics:any=null;analyticsFilters:Record<string,string>={};analyticsDepartment='';commentRecipients:any[]=[];commentChoices:any[]=[];commentSearch='';commentNextRecipients:string|null=null;
   workflow:any=null;wizardStep=0;workflowCategory='';workflowTitle='';workflowFields:any[]=[];nodes:any[]=[];edges:any[]=[];
   workflowSchemaRequired:string[]=[];requireSecond=true;simulation:any=null;simCategory='';simPriority='normal';
@@ -49,7 +51,7 @@ export class App {
   private loadSerial=0;private debounceTimer:any;private choiceTimers:Record<string,any>={};
   pages=[{id:'dashboard',name:'Overview',icon:'grid-1x2'},{id:'tickets',name:'My tickets',icon:'ticket-detailed'},
     {id:'tasks',name:'My actions',icon:'inbox'},{id:'shared',name:'Shared with me',icon:'people'},{id:'queues',name:'Work queues',icon:'collection'},{id:'sla',name:'SLA monitor',icon:'alarm'},{id:'workflows',name:'Workflows',icon:'diagram-3'},
-    {id:'analytics',name:'Analytics',icon:'bar-chart-line'},{id:'reports',name:'Reports',icon:'file-earmark-bar-graph'},{id:'directory',name:'Administration',icon:'building'},{id:'notifications',name:'Notifications',icon:'bell'},{id:'preferences',name:'Preferences',icon:'sliders'}];
+    {id:'learning',name:'Test scenarios',icon:'list-check'},{id:'analytics',name:'Analytics',icon:'bar-chart-line'},{id:'reports',name:'Reports',icon:'file-earmark-bar-graph'},{id:'directory',name:'Administration',icon:'building'},{id:'notifications',name:'Notifications',icon:'bell'},{id:'preferences',name:'Preferences',icon:'sliders'}];
   resources=['court-levels','provinces','stations','departments','positions','users','assignments','categories','user-roles','scope-grants','roles','permissions','audit'];
   wizardSteps=['Basics','Form','Routing','Stages','Policies','Simulation','Review'];
   nodeTypes=['task','claim_pool','approval','decision','route','parallel_fork','parallel_join','request_info','timer','escalation','notification','webhook','resolve','close','end'];
@@ -57,7 +59,7 @@ export class App {
   constructor(){this.helpPanel.context=()=>this.helpContext();try{const p=JSON.parse(localStorage.getItem('jsc-preferences')??'{}');this.help=p.help??true;this.timezone=p.timezone??'Africa/Harare';}catch{} }
   private alert(options:SweetAlertOptions){return Swal.fire({...options,target:this.dialog?.nativeElement.open?this.dialog.nativeElement:this.shareDialog?.nativeElement.open?this.shareDialog.nativeElement:document.body});}
   can(permission:string):boolean{return !!this.user?.permissions?.includes(permission);}
-  visiblePage(id:string):boolean{if(id==='analytics')return this.can('report.analytics');if(['queues','sla'].includes(id))return this.can('task.manage');return id!=='workflows'&&id!=='directory'||id==='workflows'&&(this.can('workflow.design')||this.can('workflow.publish'))||id==='directory'&&(this.can('directory.manage')||this.can('security.manage'));}
+  visiblePage(id:string):boolean{if(id==='learning')return !!this.user?.features?.local_learning;if(id==='analytics')return this.can('report.analytics');if(['queues','sla'].includes(id))return this.can('task.manage');return id!=='workflows'&&id!=='directory'||id==='workflows'&&(this.can('workflow.design')||this.can('workflow.publish'))||id==='directory'&&(this.can('directory.manage')||this.can('security.manage'));}
   title(id=this.page):string{return this.pages.find(p=>p.id===id)?.name??(id==='summary'?'Shared summary':'Ticket detail');}
   label(key:string):string{if(key==='court-levels')return 'Court levels';return key.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());}
   date(value:any):string{if(!value)return '—';try{return new Intl.DateTimeFormat('en-ZW',{dateStyle:'medium',timeStyle:'short',timeZone:this.timezone}).format(new Date(value));}catch{return String(value);}}
@@ -86,13 +88,14 @@ export class App {
     this.busy=true;try{await this.api.post('/auth/password',{current_password:this.password,new_password:this.newPassword});this.api.clear();this.mustChange=false;this.password='';this.newPassword='';this.confirmPassword='';this.toast('Password changed. Sign in with your new password.');}catch(e){this.failed(e);}finally{this.busy=false;}
   }
   async loadUser():Promise<void>{this.user=(await this.api.get('/me')).data;this.challenge=null;this.mustChange=false;await this.navigate('dashboard');}
-  async signOut():Promise<void>{this.helpPanel.close(false);clearTimeout(this.debounceTimer);++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.analytics=null;this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
+  async signOut():Promise<void>{this.helpPanel.close(false);clearTimeout(this.debounceTimer);++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.learning=null;this.learningQuery='';this.learningFamily='';this.analytics=null;this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
   async navigate(page:string):Promise<void>{clearTimeout(this.debounceTimer);++this.loadSerial;this.page=page;if(page==='tickets')this.ticketFilters={};this.mobileMenu=false;this.query='';this.status='';this.rows=[];this.next=null;this.error='';this.detail=null;this.summary=null;await this.load();}
   search():void{clearTimeout(this.debounceTimer);this.debounceTimer=setTimeout(()=>{void this.load();},250);}
   async load(more=false):Promise<void>{
     if(['detail','summary'].includes(this.page))return;const serial=++this.loadSerial;this.loading=true;this.error='';
     try{
       if(this.page==='dashboard'){if(['station','province','department'].includes(this.dashboardScope)&&!this.dashboardTarget){this.dashboard=null;return;}const result=await this.api.get('/dashboard',{scope:this.dashboardScope,...(this.dashboardTarget?{id:this.dashboardTarget}:{})});if(serial===this.loadSerial)this.dashboard=result.data;return;}
+      if(this.page==='learning'){const [guide,result]=await Promise.all([this.api.get('/learning'),this.api.get('/learning/scenarios',{q:this.learningQuery,family:this.learningFamily,...(more&&this.next?{after:this.next}:{})})]);if(serial!==this.loadSerial)return;this.learning=guide.data;this.rows=more?[...this.rows,...result.data]:result.data;this.next=result.meta.next_after??null;return;}
       if(this.page==='analytics'){const result=await this.api.get('/analytics',{...Object.fromEntries(Object.entries(this.analyticsFilters).filter(([_,value])=>value)),...(this.analyticsDepartment?{department_id:this.analyticsDepartment}:{})});if(serial===this.loadSerial)this.analytics=result.data;return;}
       if(this.page==='preferences')return;
       if(this.page==='directory'&&!Object.keys(this.resourceSchema).length){this.resourceSchema=(await this.api.get('/admin/schema')).data;}
@@ -122,8 +125,9 @@ export class App {
       if(kind==='events'){this.events.push(...result.data);this.eventNext=result.meta.next_after??null;}else if(kind==='comments'){this.comments.push(...result.data);this.commentNext=result.meta.next_after??null;}else{this.tasks.push(...result.data);this.taskNext=result.meta.next_after??null;}
     }catch(e){this.failed(e);}finally{this.loading=false;}
   }
-  async taskAction(task:any,action:string,target?:string):Promise<void>{
-    const response=await this.alert({title:this.label(action)+' task',text:action==='claim'?'You will become responsible for this task.':'The action and your reason will be added to the ticket history.',icon:'question',showCancelButton:true,confirmButtonText:this.label(action),confirmButtonColor:'#14633e',...(action==='claim'?{}:{input:'textarea' as const,inputLabel:'Reason *',inputValidator:(value:string)=>value.trim().length<3?'Enter a practical reason.':null})});
+  async journeyAction(option:any):Promise<void>{await this.taskAction({id:option.task_id,version:option.version},option.action,option.target_node_id??undefined,option);}
+  async taskAction(task:any,action:string,target?:string,presentation?:any):Promise<void>{
+    const response=await this.alert({title:presentation?.label??this.label(action)+' task',text:presentation?.description??(action==='claim'?'You will become responsible for this task.':'The action and your reason will be added to the ticket history.'),icon:'question',showCancelButton:true,confirmButtonText:presentation?.label??this.label(action),confirmButtonColor:'#14633e',...(action==='claim'?{}:{input:'textarea' as const,inputLabel:'Reason *',inputValidator:(value:string)=>value.trim().length<3?'Enter a practical reason.':null})});
     if(!response.isConfirmed)return;this.busy=true;
     try{await this.api.post('/tasks/'+task.id+'/'+action,action==='claim'?{}:{reason:response.value,...(target?{target_node_id:target}:{})},Number(task.version));this.toast('Task '+this.label(action).toLowerCase()+' recorded.');if(this.page==='detail'&&this.detail)await this.openTicket(this.detail.id);else await this.load();}catch(e){this.failed(e);if(this.page==='detail'&&this.detail)await this.openTicket(this.detail.id);else await this.load();}finally{this.busy=false;}
   }
@@ -162,6 +166,13 @@ export class App {
   private showModal():void{queueMicrotask(()=>this.dialog?.nativeElement.showModal());}
   closeModal():void{if(this.modal)this.remember();this.dialog?.nativeElement.close();this.modal='';}
   async resetDraft():Promise<void>{if(!(await this.alert({title:'Reset this form?',text:'The saved unfinished input will be cleared.',showCancelButton:true,icon:'warning',confirmButtonText:'Reset'})).isConfirmed)return;const kind=this.modal;const key=this.draftKey(kind==='ticket'?'ticket':kind==='workflow'?'workflow':kind==='report'?'report:'+(this.draft.id??'new'):'record:'+this.resource+':'+(this.draft.id??'new'));this.closeModal();localStorage.removeItem(key);this.draft={};if(kind==='ticket')await this.newTicket();else if(kind==='workflow')await this.newWorkflow();else if(kind==='report')await this.editReport();else await this.editRecord();}
+  async filterLearning(filter:{q:string;family:string}):Promise<void>{this.learningQuery=filter.q;this.learningFamily=filter.family;await this.load();}
+  async scenarioTicket(scenario:any):Promise<void>{
+    if(!this.can('ticket.create')||!scenario.category_id)return;
+    let prior:any=null;try{prior=JSON.parse(localStorage.getItem(this.draftKey('ticket'))??'null');}catch{}
+    if(prior&&(prior.subject||prior.description||prior.category_id)&&!(await this.alert({title:'Replace the unfinished request draft?',text:'This opens a new editable request from the selected scenario. Your previous unfinished request will be replaced.',showCancelButton:true,confirmButtonText:'Use this scenario',icon:'warning'})).isConfirmed)return;
+    this.modal='ticket';this.modalTitle='New ticket';this.assignmentSearch='';this.categorySearch='';this.draft={assignment_id:'',category_id:scenario.category_id,subject:scenario.subject,description:scenario.description,priority:scenario.priority,fields:structuredClone(scenario.fields)};this.categorySchema=null;this.showModal();await Promise.all([this.loadAssignments(),this.loadCategories()]);if(this.assignments.length===1&&!this.assignmentNext)this.draft.assignment_id=this.assignments[0].id;await this.selectCategory(false);this.remember();
+  }
   async newTicket():Promise<void>{
     this.modal='ticket';this.modalTitle='New ticket';try{this.draft=JSON.parse(localStorage.getItem(this.draftKey('ticket'))??'null')??{assignment_id:'',category_id:'',subject:'',description:'',priority:'normal',fields:{}};}catch{this.draft={assignment_id:'',category_id:'',subject:'',description:'',priority:'normal',fields:{}};}
     this.categorySchema=null;this.showModal();await Promise.all([this.loadAssignments(),this.loadCategories()]);await this.selectCategory(false);
@@ -172,6 +183,7 @@ export class App {
   async loadCategories(more=false):Promise<void>{try{const q:any={q:this.categorySearch};if(more&&this.categoryNext)q.after=this.categoryNext;const r=await this.api.get('/ticket-categories',q);this.categories=await this.preserveChoice('/ticket-categories',more?[...this.categories,...r.data]:r.data,this.draft.category_id);this.categoryNext=r.meta.next_after??null;}catch(e){this.failed(e);}}
   async selectCategory(clear=true):Promise<void>{const selected=this.categories.find(c=>c.id===this.draft.category_id);this.categorySchema=selected?.form_schema??null;if(clear){this.draft.fields={};for(const[key,rule]of this.entries(this.categorySchema?.properties)){if(rule.type==='boolean')this.draft.fields[key]=false;}}this.remember();}
   async submitTicket():Promise<void>{this.busy=true;this.remember();try{const r=await this.api.post('/tickets',this.draft);localStorage.removeItem(this.draftKey('ticket'));this.dialog?.nativeElement.close();this.modal='';this.toast('Ticket '+r.data.reference+' submitted.');await this.openTicket(r.data.id);}catch(e){this.failed(e);}finally{this.busy=false;}}
+  choiceLabel(value:any):string{return typeof value==='string'?this.label(value):String(value);}
   fieldLabel(key:string,rule:any):string{return rule.title??this.label(key);}
   requiredField(key:string):boolean{return !!this.categorySchema?.required?.includes(key);}
   fieldValue(key:string,value:any,rule:any):void{if(value===''&&(rule.type==='integer'||rule.type==='number'))delete this.draft.fields[key];else this.draft.fields[key]=rule.type==='integer'||rule.type==='number'?Number(value):value;this.remember();}

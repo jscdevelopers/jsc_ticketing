@@ -16,6 +16,27 @@ final class TaskService
 {
     public function __construct(private PDO $db) {}
 
+    /** Discoverable choices only; action() rechecks authority, ownership and version in its transaction. */
+    public function options(string$actor,array$task,array$nodes):array
+    {
+        if(!in_array($task['status'],['offered','claimed','in_progress','blocked'],true))return[];
+        $eligible=Sql::run($this->db,'SELECT '.TaskAccess::eligibilitySql('intervention').' AS intervention FROM task_instances ti JOIN tickets t ON t.id=ti.ticket_id JOIN app_users actor ON actor.id=CAST(:option_actor AS uuid) WHERE ti.id=CAST(:option_task AS uuid) AND actor.active AND t.status NOT IN (\'closed\',\'withdrawn\') AND '.TicketScope::predicate().' AND (EXISTS(SELECT 1 FROM task_candidates tc WHERE tc.task_id=ti.id AND tc.user_id=actor.id AND tc.revoked_at IS NULL AND (tc.eligible_until IS NULL OR tc.eligible_until>now())) OR ('.TaskAccess::eligibilitySql('intervention').')) AND '.TaskAccess::eligibilitySql(),['option_actor'=>$actor,'option_task'=>$task['id'],'actor'=>$actor])->fetch();
+        if(!$eligible)return[];
+        // Separation checks must be read-only here: Runtime construction takes a ticket row lock.
+        foreach(json_decode($task['context']??'[]',true,64,JSON_THROW_ON_ERROR)as$branch){if(($branch['separation_of_duties']??false)&&Sql::run($this->db,"SELECT 1 FROM task_instances other JOIN workflow_executions e ON e.id=other.execution_id WHERE other.ticket_id=? AND other.claimed_by=? AND other.status IN ('completed','rejected') AND EXISTS(SELECT 1 FROM jsonb_array_elements(e.context) c WHERE c->>'fork_id'=? AND c->>'branch_id'<>?)",[$task['ticket_id'],$actor,$branch['fork_id'],$branch['branch_id']])->fetchColumn())return[];}
+        $policy=json_decode($task['routing_policy'],true,32,JSON_THROW_ON_ERROR);$options=[];
+        $add=static function(string$action,string$label,string$description,?string$target=null)use(&$options,$task):void{$options[]=['action'=>$action,'label'=>$label,'description'=>$description,'target_node_id'=>$target,'task_id'=>$task['id'],'version'=>(int)$task['version']];};
+        if($task['claimed_by']!==$actor){if($task['status']==='offered')$add('claim','Start working on this ticket','Assign this task to yourself. Other eligible staff can still see its progress.');
+            elseif($eligible['intervention'])$add('take-over','Take responsibility for this ticket','Replace the current owner under the approved senior intervention policy. A reason is required.');return$options;}
+        if(!in_array($task['status'],['claimed','in_progress'],true))return[];
+        if(($task['node_type']??'')==='approval'){$add('approve','Approve this request','Record approval and advance the published workflow.');$add('reject','Reject this request','Record rejection and follow the configured rejection policy.');}
+        elseif(!($policy['redirect_only']??false))$add('complete',$policy['complete_label']??'Complete this work',($policy['complete_label']??'')==='Route to specialist'?'Use the reported issue category to select the specialist team.':'Record what was done and follow the completion route.');
+        if(isset($policy['escalate_to'])&&($nodes[$policy['escalate_to']]['type']??'')!=='decision'){$target=$policy['escalate_to'];$name=$nodes[$target]['label']??$target;$add('escalate','Escalate to '.$name,'Send unresolved work to '.$name.'. Explain what you tried and why more support is needed.',$target);}
+        foreach($policy['redirect_targets']??[]as$target){$name=$nodes[$target]['label']??$target;$add('redirect','Send to '.$name,'Send this issue to '.$name.'. Their eligible staff will claim the next task.',$target);}
+        if(isset($policy['send_back_to'])){$target=$policy['send_back_to'];$add('send-back','Return to '.($nodes[$target]['label']??$target),'Return for earlier work within the approved return limit.',$target);}
+        $add('release','Return my task to the team','Remove yourself as owner so another eligible colleague can claim it.');return$options;
+    }
+
     public function listing(string $actor,array $query,?string $ticketId=null):array
     {
         if(array_diff(array_keys($query),['q','after','status','view','department_id']) || array_filter($query,static fn($v)=>!is_string($v)) || strlen($query['q']??'')>200

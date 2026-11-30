@@ -10,7 +10,7 @@
 3. The officer resolves the issue or uses **Escalate**, giving a reason, to send it to the provincial Principal IT Officer.
 4. The principal claims it and resolves it or escalates to the Principal Help Desk.
 5. The help desk claims it and chooses **Route to specialist**. The reported issue category routes it to Systems Engineer, Systems Analyst, Hardware Specialist or Database Specialist.
-6. **Other** reaches a help-desk dispatch stage. Its claimant uses **Choose destination** to select an approved specialist. Dispatch cannot be completed as a resolved repair.
+6. **Other** reaches a help-desk dispatch stage. Its claimant uses **Send to [specialist]** in the journey, or **Choose destination** in My actions, to select an approved specialist. Dispatch cannot be completed as a resolved repair.
 7. The specialist claims the operation and resolves it. Every assignment, escalation, takeover, redirect and completion remains in the audit history.
 
 ## Intervention and oversight
@@ -33,7 +33,7 @@
 6. Set escalation and manual redirect destinations, or select a stage, click **Connect selected stage**, and click its destination. Escalation/redirect choices create visible connections. For a general conditional route, finish the rule in **Routing**. Multiple exits require conditions and exactly one default. Decision conditions use the captured intake fields.
 7. Configure deadlines and business calendar, save and simulate. Sign in as `workflow.publisher` to review and publish. National stages or national intervention groups always require an independent publisher.
 - Publication checks directory records, currently authorized primary candidates, route destinations, bounded return paths, cycles and parallel-branch boundaries. A draft can be saved while incomplete; simulation/publication provide the validation errors.
-- The full-width **Workflow journey** has two views. **Recorded stages** wraps recent and active work into compact cards; select one for inline owner, dates, deadline and outcome. Its overview prioritizes active work and shows up to four stages on narrow screens or eight on larger screens; **Show all** expands the history. **Full route** shows the ticket's own published stages in a responsive grid; select one to see its actual next destinations. Cards show assigned staff names, the responsible position, current state and available deadlines. Future stages show their configured role and remain unassigned until claimed. Arrows follow the actual published connections and highlight the selected stage; the next-step buttons label escalation, manual redirect, default and conditional routes. Neither view needs an internal scrolling canvas. The workflow designer retains its editable canvas.
+- The full-width **Workflow journey** has two views. **Recorded stages** wraps recent and active work into compact cards; select one for inline owner, dates, deadline and outcome. Its overview prioritizes active work and shows up to four stages on narrow screens or eight on larger screens; **Show all** expands the history. **Full route** shows the ticket's own published stages in a responsive grid; select one to see its actual next destinations. Cards show assigned staff names, the responsible position, current state and available deadlines. Future stages show their configured role and remain unassigned until claimed. Arrows follow the actual published connections and highlight the selected stage; work buttons show available actions with practical descriptions and named destinations. **View** buttons are labelled as previews and only highlight another stage. Future/historical stages explain their availability; dispatch suppresses the unusable fallback closure path. Neither view needs an internal scrolling canvas. The workflow designer retains its editable canvas.
 
 ## Analytics
 
@@ -58,3 +58,9 @@
 - Offline UI: `http://localhost:8187`. Development UI: `http://localhost:8180`. A push to the production branch is source delivery, not a verified live deployment.
 
 - Password throttling counts failed primary attempts: valid sign-ins refund their reservations, so shared workstation/proxy traffic does not accumulate a lockout from successful staff logins. Existing failures remain counted. Account failure, IP failure, MFA start and factor verification budgets remain enforced. Login rate-limit responses advertise a 15-minute retry window.
+
+## Test and recreate requests
+
+- Open **Test scenarios** for the IT structure, ten IT cases and nine other service cases. Each case provides role-by-role actions, expected outcomes, authorized worked examples and an editable **Create fresh request** form.
+- Run `./scripts/setup-learning-samples.ps1 -Environment offline` (or `development`) after IT setup to add 19 normal starting requests. Repeat installation preserves their progress and credentials.
+- See [the complete testing guide](testing_scenarios.md) for a Hardware Specialist walkthrough, all scenario routes, role logins and safe recreation.

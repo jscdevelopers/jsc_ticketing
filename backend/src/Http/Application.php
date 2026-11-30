@@ -69,7 +69,7 @@ final class Application
                     WHERE ur.user_id=? AND ur.valid_from<=now() AND (ur.valid_to IS NULL OR ur.valid_to>now())
                     AND (rp.permission_code='ticket.read' OR EXISTS(SELECT 1 FROM scope_grants g WHERE g.user_id=ur.user_id AND g.permission_code=rp.permission_code
                         AND g.revoked_at IS NULL AND g.valid_from<=now() AND (g.valid_to IS NULL OR g.valid_to>now())))",[$r->user['id']])->fetchAll(PDO::FETCH_COLUMN);
-                return Response::json($r->user+['permissions'=>$permissions]);
+                return Response::json($r->user+['permissions'=>$permissions,'features'=>['local_learning'=>\App\Support\LearningGuide::enabled()]]);
             })->middleware($secure);
             $router->get('/admin/schema',fn(Request $r)=>Response::json((new Administration($this->db()))->schema($r->user['id'])))->middleware($secure);
             $router->get('/admin/{resource}',fn(Request $r)=>Response::json((new Administration($this->db()))->listing($r->user['id'],$r->params['resource'],$r->query)))->middleware($secure);
@@ -85,6 +85,8 @@ final class Application
             $router->post('/admin/users/{id}/password',function(Request$r):Response{
                 $this->jsonBody($r);return Response::json((new Administration($this->db()))->password($r->user['id'],$r->params['id'],$this->expectedVersion($r),$r->header('Idempotency-Key')??'',$r->body));
             })->middleware($secure);
+            $router->get('/learning',fn(Request$r)=>Response::json((new \App\Support\LearningGuide($this->db()))->overview($r->user['id'])))->middleware($secure);
+            $router->get('/learning/scenarios',fn(Request$r)=>Response::json((new \App\Support\LearningGuide($this->db()))->listing($r->user['id'],$r->query)))->middleware($secure);
             $router->get('/analytics',fn(Request$r)=>Response::json((new \App\Tickets\Analytics($this->db()))->dashboard($r->user['id'],$r->query)))->middleware($secure);
             $router->get('/dashboard',fn(Request $r)=>Response::json((new Reporting($this->db()))->dashboard($r->user['id'],$r->query)))->middleware($secure);
             $router->get('/notifications',fn(Request $r)=>Response::json((new Reporting($this->db()))->notifications($r->user['id'],$r->query)))->middleware($secure);

@@ -1,5 +1,5 @@
 import {BalancedGrid} from './balanced-grid';
-import {Component,Input,OnChanges,HostListener} from '@angular/core';
+import {Component,Input,OnChanges,HostListener,Output,EventEmitter} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {Flowchart} from './flowchart';
 import {Info} from './help';
@@ -25,10 +25,10 @@ import {Info} from './help';
   <div class="journey-inspector-heading"><h3>{{step.label}}</h3><button type="button" class="icon-button" aria-label="Close stage details" title="Close stage details" (click)="selected=''"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
   <dl class="journey-facts"><div *ngFor="let fact of facts(step)"><dt>{{fact[0]}}</dt><dd>{{fact[1]}}</dd></div></dl>
  </section>
- </ng-container><div class="journey-full-route" *ngIf="view==='route'&&flow?.nodes?.length"><app-flowchart [nodes]="flow.nodes" [edges]="flow.edges" [readonly]="true" [timezone]="timezone"></app-flowchart></div>
+ </ng-container><div class="journey-full-route" *ngIf="view==='route'&&flow?.nodes?.length"><app-flowchart [nodes]="flow.nodes" [edges]="flow.edges" [readonly]="true" [timezone]="timezone" [busy]="busy" (act)="act.emit($event)"></app-flowchart></div>
 </section>`})
 export class TicketJourney implements OnChanges {
- @Input() steps:any[]=[];@Input() flow:any=null;@Input() timezone='Africa/Harare';@Input() help=true;@Input() ticketId='';
+ @Input() steps:any[]=[];@Input() flow:any=null;@Input() timezone='Africa/Harare';@Input() help=true;@Input() ticketId='';@Input() busy=false;@Output() act=new EventEmitter<any>();
  selected='';expanded=false;view='recorded';limit=innerWidth<=600?4:8;
  @HostListener('window:resize') resize(){this.limit=innerWidth<=600?4:8;}
  ngOnChanges(changes:any){if(changes.ticketId){this.selected='';this.expanded=false;this.view='recorded';}if(!this.flow?.nodes?.length)this.view='recorded';if(this.selected&&!this.steps.some(s=>s.id===this.selected))this.selected='';}
