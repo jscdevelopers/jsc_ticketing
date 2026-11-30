@@ -13,3 +13,5 @@
 Content is maintained in `frontend/src/help-content.ts`. Panel behavior and automatic heading/label helpers are in `frontend/src/help.ts`; the existing label directive wires field explanations without changing accessible field names or label associations. Help describes current controls and grants no authority.
 
 The local **Test scenarios** guide explains the IT structure, role switching, authorized worked examples, fresh request drafts, repeating tests and the difference between work actions and route previews. See [testing scenarios](testing_scenarios.md).
+
+The Files and Documents and photos guides explain multiple selection, classifications, camera permission/capture/retake, device capture, local file drafts, pending-upload retry and scan/download states. See [attachments](attachments.md).

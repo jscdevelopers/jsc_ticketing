@@ -13,9 +13,9 @@ test('requester draft, intake, discussion and agent completion use the real back
   await page.getByLabel('Category *',{exact:true}).selectOption('00000000-0000-4000-8000-000000000014',{timeout:10000});
   await page.getByLabel('Description *',{exact:true}).fill('A real isolated browser workflow test.');await page.getByLabel('Asset tag *',{exact:true}).fill('QA-42');
   await page.getByRole('button',{name:'Submit ticket',exact:true}).click();await expect(page.getByRole('heading',{name:subject,exact:true})).toBeVisible();
-  await page.getByLabel('File *',{exact:true}).setInputFiles({name:'context.txt',mimeType:'text/plain',buffer:Buffer.from('Private browser attachment fixture.')});
-  await page.getByRole('button',{name:'Upload file',exact:true}).click();await expect(page.getByText('context.txt',{exact:true})).toBeVisible();
-  await expect(async()=>{await page.getByRole('button',{name:'Refresh files',exact:true}).click();await expect(page.getByText('Local demo check only; not antivirus.',{exact:true})).toBeVisible({timeout:500});}).toPass({timeout:15000});
+  await expect(page.getByRole('button',{name:'Choose documents or photos',exact:true})).toBeEnabled();await page.getByLabel('Select documents and photos',{exact:true}).setInputFiles({name:'context.txt',mimeType:'text/plain',buffer:Buffer.from('Private browser attachment fixture.')});
+  await page.getByRole('button',{name:'Upload selected files',exact:true}).click();await expect(page.getByText('context.txt',{exact:true})).toBeVisible();
+  await expect(async()=>{await page.getByRole('button',{name:'Refresh files',exact:true}).click();await expect(page.getByText('Local test check only; not antivirus.',{exact:true})).toBeVisible({timeout:500});}).toPass({timeout:15000});
   const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download',exact:true}).click();const download=await downloadPromise;expect(download.suggestedFilename()).toBe('context.txt');
   await page.getByLabel('Comment *',{exact:true}).fill('Requester supplied additional context.');await page.getByRole('button',{name:'Add comment',exact:true}).click();await expect(page.getByText('Requester supplied additional context.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Sign out',exact:true}).click();await signIn(page,'agent.qa');await nav(page,'My actions');

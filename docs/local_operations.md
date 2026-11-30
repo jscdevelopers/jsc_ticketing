@@ -53,3 +53,5 @@ Do not claim the full blueprint acceptance gate, real integrations or production
 ## Configurable IT service workflow
 
 See [IT service workflow](it_workflow.md) for the visual stage editor, multi-person audiences, audited senior takeover, escalation and manual dispatch, Secretary commentary and scoped leadership analytics. Local examples are installed separately from the base JSC structure. Production integrations remain outside local verification.
+
+See [documents, photos and camera](attachments.md) for supported formats, browser-stored file drafts, partial-upload recovery, mobile camera requirements and test instructions.

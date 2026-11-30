@@ -269,6 +269,7 @@ try {
     require __DIR__ . '/intake.php';
     require __DIR__ . '/workflows.php';
     require __DIR__ . '/security-operations.php';
+    require __DIR__ . '/attachment-files.php';
     require __DIR__ . '/participants.php';
     require __DIR__ . '/reports.php';
     require __DIR__ . '/local-webhook.php';

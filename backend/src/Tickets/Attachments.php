@@ -43,12 +43,7 @@ final class Attachments
         $tmp=$file['tmp_name'];$size=filesize($tmp);if($size===false||$size<1||$size>5*1024*1024){throw new ApiException(413,'upload_too_large','Use a nonempty file of at most 5 MiB.');}
         $name=basename(str_replace('\\','/',(string)$file['name']));
         if(!preg_match('//u',$name)||preg_match('/[\x00-\x1f\x7f]/u',$name)||IntakeSchema::length($name)>180){throw new ApiException(422,'invalid_filename','Use a short filename without control characters.');}
-        $extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));$mime=(new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
-        $types=['pdf'=>['application/pdf'],'png'=>['image/png'],'jpg'=>['image/jpeg'],'jpeg'=>['image/jpeg'],'txt'=>['text/plain'],'csv'=>['text/plain','text/csv']];
-        if(!isset($types[$extension])||!in_array($mime,$types[$extension],true)){throw new ApiException(422,'file_type_rejected','Supported files: PDF, PNG, JPEG, UTF-8 text and CSV.');}
-        if(in_array($extension,['png','jpg','jpeg'],true)){$image=@getimagesize($tmp);if(!$image||$image[0]*$image[1]>40000000){throw new ApiException(422,'invalid_image','Image structure or dimensions are invalid.');}}
-        if(in_array($extension,['txt','csv'],true)){$bytes=file_get_contents($tmp);if($bytes===false||str_contains($bytes,"\0")||!preg_match('//u',$bytes)){throw new ApiException(422,'invalid_text','Text files must contain valid UTF-8 without null bytes.');}}
-        if($extension==='pdf'){$stream=fopen($tmp,'rb');$header=fread($stream,16);fseek($stream,max(0,$size-2048));$tail=stream_get_contents($stream);fclose($stream);if(!str_starts_with($header,'%PDF-')||!str_contains($tail,'%%EOF')){throw new ApiException(422,'invalid_pdf','PDF structure is invalid.');}}
+        $mime=AttachmentFile::validate($tmp,$name);
         $sha=hash_file('sha256',$tmp);$stored=null;
         try{return Mutation::run($this->db,$actor,'attachment.upload:'.$ticket,$key,['version'=>$version,'name'=>$name,'sha256'=>$sha,...$body],function()use($actor,$ticket,$version,$file,$body,$requestId,$tmp,$name,$mime,$size,$sha,&$stored):array{
             (new TicketReader($this->db))->detail($actor,$ticket);$record=Sql::run($this->db,'SELECT * FROM tickets WHERE id=? FOR UPDATE',[$ticket])->fetch();Mutation::version((int)$record['version'],$version);

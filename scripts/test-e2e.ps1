@@ -1,4 +1,4 @@
-param([switch]$SkipBuild,[string]$Subnet='10.254.250.0/28')
+param([switch]$SkipBuild,[string]$Subnet='10.254.250.0/28',[string[]]$TestFile=@())
 $ErrorActionPreference='Stop'
 $testId='jsc-ticketing-e2e-'+[guid]::NewGuid().ToString('N').Substring(0,12)
 $workspace=(Resolve-Path "$PSScriptRoot/..").Path
@@ -31,7 +31,7 @@ try{
     if($LASTEXITCODE -ne 0){throw 'Test frontend failed to start.'}
     $binding=docker port "$testId-web" 8080/tcp;$port=($binding -split ':')[-1].Trim();$env:E2E_BASE_URL="http://127.0.0.1:$port";$env:E2E_PASSWORD=[IO.File]::ReadAllText($staffSecret)
     $httpReady=$false;for($i=0;$i -lt 30;$i++){try{$response=Invoke-RestMethod "$env:E2E_BASE_URL/api/v1/health/ready";if($response.data.ready){$httpReady=$true;break}}catch{};Start-Sleep -Milliseconds 500};if(!$httpReady){throw 'UI HTTP readiness failed.'}
-    Push-Location (Join-Path $workspace 'frontend');try{npm.cmd run test:e2e;if($LASTEXITCODE -ne 0){throw 'Browser acceptance checks failed.'}}finally{Pop-Location}
+    Push-Location (Join-Path $workspace 'frontend');try{npm.cmd run test:e2e -- @TestFile;if($LASTEXITCODE -ne 0){throw 'Browser acceptance checks failed.'}}finally{Pop-Location}
 }finally{
     if($testId -notmatch '^jsc-ticketing-e2e-[a-f0-9]{12}$'){throw 'Unexpected UI test resource name; refusing cleanup.'}
     $existingContainers=@(docker ps -aq --filter "name=^/${testId}-(web|worker|api|db)$")

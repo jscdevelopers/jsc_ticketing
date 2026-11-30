@@ -21,12 +21,12 @@ export class Api {
       this.intents.delete(intent);return result;
     }catch(error){if(error instanceof HttpErrorResponse&&error.status!==0){this.intents.delete(intent);}throw error;}
   }
-  async upload(path:string,file:File,classification:string,version:number):Promise<Envelope>{
+  async upload(path:string,file:File,classification:string,version:number,requestKey?:string):Promise<Envelope>{
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).map(v=>v.toString(16).padStart(2,'0')).join('');
     const intent=path+':'+file.name+':'+digest+':'+classification+':'+version;
     let key=this.intents.get(intent);if(!key){key=crypto.randomUUID();this.intents.set(intent,key);}
     const body=new FormData();body.append('file',file);body.append('classification',classification);
-    try{const result=await firstValueFrom(this.http.post<Envelope>('/api/v1'+path,body,{headers:this.headers().set('Idempotency-Key',key).set('If-Match','"'+version+'"')}));this.intents.delete(intent);return result;}
+    try{const result=await firstValueFrom(this.http.post<Envelope>('/api/v1'+path,body,{headers:this.headers().set('Idempotency-Key',requestKey??key).set('If-Match','"'+version+'"')}));this.intents.delete(intent);return result;}
     catch(error){if(error instanceof HttpErrorResponse&&error.status!==0)this.intents.delete(intent);throw error;}
   }
   async downloadFile(id:string,name:string):Promise<void>{

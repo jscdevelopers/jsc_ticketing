@@ -49,6 +49,7 @@ Offline opens at **http://127.0.0.1:8187** with a separate database, private fil
 - Password sign-in, forced temporary-password change, session revocation, login throttling and operator tokens.
 - Effective postings, explicit role/scope grants, separate sensitive clearance and audited organization administration.
 - Versioned intake forms, saved drafts, private quarantined attachments, comments and requester information replies.
+- [Documents and camera](docs/attachments.md): multiple PDF/Office/image files, photo capture and retake, native device capture, local file drafts and retryable uploads during intake or on an open ticket.
 - Visual flowchart editing with multi-person stage audiences, automatic station assignment, provincial escalation, category-based specialist dispatch and audited senior takeover.
 - Full-width responsive ticket journeys with balanced stage cards, assigned names/roles/deadlines, inline detail and connected route arrows, without a nested scrolling canvas. Authorized stage actions use clear outcome/destination labels, separately from View-only route previews.
 - Local test scenarios covering IT repair, provincial escalation, four specialist routes, manual dispatch, senior intervention, executive commentary and nine departmental services; repeatable editable requests preserve existing work.

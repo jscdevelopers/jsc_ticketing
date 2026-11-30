@@ -7,6 +7,8 @@ import { Api } from './api';
 import {Flowchart} from './flowchart';
 import {TicketJourney} from './ticket-journey';
 import {Learning} from './learning';
+import {FileComposer} from './file-composer';
+import {FileDrafts,PendingFile} from './file-drafts';
 import {Info,HelpPanel,HelpState,HeadingHelp,helpButton} from './help';
 
 @Directive({selector:'input,select,textarea',standalone:true})
@@ -24,9 +26,9 @@ export class FormLabel implements AfterViewInit,OnDestroy {
   ngOnDestroy(){this.cleanup?.();}
 }
 
-@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp,TicketJourney,Learning],templateUrl:'./app.html'})
+@Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule,Info,FormLabel,Flowchart,HelpPanel,HeadingHelp,TicketJourney,Learning,FileComposer],templateUrl:'./app.html'})
 export class App {
-  api=inject(Api);helpPanel=inject(HelpState);
+  fileDrafts=inject(FileDrafts);api=inject(Api);helpPanel=inject(HelpState);
   @ViewChild('shareDialog') shareDialog?:ElementRef<HTMLDialogElement>;
   @ViewChild('formDialog') dialog?:ElementRef<HTMLDialogElement>;
   user:any=null;page='dashboard';busy=false;loading=false;error='';mobileMenu=false;
@@ -37,7 +39,7 @@ export class App {
   eventNext:string|null=null;commentNext:string|null=null;taskNext:string|null=null;
   summary:any=null;participants:any[]=[];participantNext:string|null=null;shareDraft:any={kind:'user',participation:'cc',targets:[],reason:''};shareChoices:any[]=[];shareNext:string|null=null;shareQuery='';
   defaultCc:string[]=[];workflowCalendar:any=null;workflowHolidays='';workflowEditable=true;workflowDiff:any=null;
-  note='';noteSensitivity='public_internal';attachments:any[]=[];attachmentNext:string|null=null;uploadFile:File|null=null;fileClassification='internal';
+  note='';noteSensitivity='public_internal';attachments:any[]=[];attachmentNext:string|null=null;ticketFiles:PendingFile[]=[];draftFiles:PendingFile[]=[];filesSaving=false;filesUploading=false;pendingTicket:any=null;
   modal='';modalTitle='';draft:any={};assignments:any[]=[];categories:any[]=[];categorySchema:any=null;
   assignmentSearch='';categorySearch='';assignmentNext:string|null=null;categoryNext:string|null=null;
   ticketFilters:Record<string,string>={};reportScopeChoices:Record<string,any[]>={};reportScopeNext:Record<string,string|null>={};reportScopeQuery:Record<string,string>={};dashboardTarget='';
@@ -68,7 +70,7 @@ export class App {
   track(_:number,row:any):any{return row.id??row.key;}
   trackEntry(_:number,pair:[string,any]):string{return pair[0];}
   toast(message:string,icon:'success'|'error'|'info'='success'):void{void this.alert({toast:true,position:'bottom-end',icon,title:message,showConfirmButton:false,timer:4000,timerProgressBar:true});}
-  failed(error:any):void{const message=error?.error?.message??(error?.status===0?'Connection lost. Your draft is saved; retry when connected.':'The request could not be completed.');this.error=message;this.toast(message,'error');}
+  failed(error:any):void{const message=error?.error?.message??(error?.status===0?'Connection lost. Your draft is saved; retry when connected.':error instanceof Error?error.message:'The request could not be completed.');this.error=message;this.toast(message,'error');}
   async signIn():Promise<void>{
     if(this.busy)return;this.busy=true;this.error='';
     try{
@@ -88,8 +90,8 @@ export class App {
     this.busy=true;try{await this.api.post('/auth/password',{current_password:this.password,new_password:this.newPassword});this.api.clear();this.mustChange=false;this.password='';this.newPassword='';this.confirmPassword='';this.toast('Password changed. Sign in with your new password.');}catch(e){this.failed(e);}finally{this.busy=false;}
   }
   async loadUser():Promise<void>{this.user=(await this.api.get('/me')).data;this.challenge=null;this.mustChange=false;await this.navigate('dashboard');}
-  async signOut():Promise<void>{this.helpPanel.close(false);clearTimeout(this.debounceTimer);++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.learning=null;this.learningQuery='';this.learningFamily='';this.analytics=null;this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
-  async navigate(page:string):Promise<void>{clearTimeout(this.debounceTimer);++this.loadSerial;this.page=page;if(page==='tickets')this.ticketFilters={};this.mobileMenu=false;this.query='';this.status='';this.rows=[];this.next=null;this.error='';this.detail=null;this.summary=null;await this.load();}
+  async signOut():Promise<void>{if(this.filesUploading||this.filesSaving)return;this.helpPanel.close(false);clearTimeout(this.debounceTimer);++this.loadSerial;if(this.shareDialog?.nativeElement.open)this.closeSharing();try{await this.api.post('/auth/logout');}catch{}this.closeModal();this.api.clear();this.user=null;this.detail=null;this.learning=null;this.learningQuery='';this.learningFamily='';this.analytics=null;this.analyticsFilters={};this.analyticsDepartment='';this.dashboard=null;this.ticketFlow=null;this.commentRecipients=[];this.commentChoices=[];this.rows=[];this.tasks=[];this.comments=[];this.events=[];this.progress=[];this.attachments=[];this.ticketFiles=[];this.draftFiles=[];this.pendingTicket=null;this.participants=[];this.password='';this.challenge=null;this.mustChange=false;this.dashboardScope='personal';this.dashboardTarget='';this.ticketFilters={};this.reportScopeChoices={};this.shareChoices=[];this.shareDraft={kind:'user',participation:'cc',targets:[],reason:''};}
+  async navigate(page:string):Promise<void>{if(this.filesUploading||this.filesSaving)return;clearTimeout(this.debounceTimer);++this.loadSerial;this.page=page;if(page==='tickets')this.ticketFilters={};this.mobileMenu=false;this.query='';this.status='';this.rows=[];this.next=null;this.error='';this.detail=null;this.summary=null;await this.load();}
   search():void{clearTimeout(this.debounceTimer);this.debounceTimer=setTimeout(()=>{void this.load();},250);}
   async load(more=false):Promise<void>{
     if(['detail','summary'].includes(this.page))return;const serial=++this.loadSerial;this.loading=true;this.error='';
@@ -111,12 +113,12 @@ export class App {
   async openTicket(id:string):Promise<void>{
     clearTimeout(this.debounceTimer);const serial=++this.loadSerial;this.summary=null;this.loading=true;this.error='';
     try{
-      if(this.detail?.id!==id){this.commentRecipients=[];this.commentChoices=[];this.commentSearch='';this.note='';try{const saved=localStorage.getItem(this.draftKey('comment:'+id))??'';try{const parsed=JSON.parse(saved);this.note=parsed.note??'';this.commentRecipients=parsed.recipients??[];this.noteSensitivity=parsed.sensitivity??'public_internal';}catch{this.note=saved;}}catch{}this.uploadFile=null;}
+      if(this.detail?.id!==id){this.commentRecipients=[];this.commentChoices=[];this.commentSearch='';this.note='';try{const saved=localStorage.getItem(this.draftKey('comment:'+id))??'';try{const parsed=JSON.parse(saved);this.note=parsed.note??'';this.commentRecipients=parsed.recipients??[];this.noteSensitivity=parsed.sensitivity??'public_internal';}catch{this.note=saved;}}catch{}this.ticketFiles=[];}
       let detail:any;try{detail=(await this.api.get('/tickets/'+id)).data;}catch(error:any){if(error.status!==404)throw error;const summary=(await this.api.get('/tickets/'+id+'/summary')).data;if(serial!==this.loadSerial)return;this.summary=summary;this.detail=null;this.page='summary';return;}
       if(serial!==this.loadSerial)return;this.detail=detail;this.page='detail';
       const [tasks,events,comments,progress,files,members,flow]=await Promise.all([this.api.get('/tickets/'+id+'/tasks'),this.api.get('/tickets/'+id+'/timeline'),this.api.get('/tickets/'+id+'/comments'),this.api.get('/tickets/'+id+'/progress'),this.api.get('/tickets/'+id+'/attachments'),this.api.get('/tickets/'+id+'/participants'),this.api.get('/tickets/'+id+'/flow')]);
       if(serial!==this.loadSerial)return;
-      this.ticketFlow=flow.data;this.tasks=tasks.data;this.taskNext=tasks.meta.next_after??null;this.events=events.data;this.eventNext=events.meta.next_after??null;this.comments=comments.data;this.commentNext=comments.meta.next_after??null;this.progress=progress.data;this.attachments=files.data;this.attachmentNext=files.meta.next_after??null;this.participants=members.data;this.participantNext=members.meta.next_after??null;
+      this.ticketFiles=await this.fileDrafts.load(this.fileScope(id));if(serial!==this.loadSerial)return;this.ticketFlow=flow.data;this.tasks=tasks.data;this.taskNext=tasks.meta.next_after??null;this.events=events.data;this.eventNext=events.meta.next_after??null;this.comments=comments.data;this.commentNext=comments.meta.next_after??null;this.progress=progress.data;this.attachments=files.data;this.attachmentNext=files.meta.next_after??null;this.participants=members.data;this.participantNext=members.meta.next_after??null;
     }catch(e){if(serial===this.loadSerial)this.failed(e);}finally{if(serial===this.loadSerial)this.loading=false;}
   }
   async moreDetail(kind:'events'|'comments'|'tasks'):Promise<void>{
@@ -146,8 +148,9 @@ export class App {
   async changePrivacy():Promise<void>{const classification=await this.alert({title:'Change ticket privacy',text:'Restricted or confidential classification immediately removes summary-only visibility and requires sensitive clearance.',input:'select',inputLabel:'Classification *',inputOptions:{internal:'Internal',restricted:'Restricted',confidential:'Confidential'},inputValue:this.detail.confidentiality,showCancelButton:true,confirmButtonText:'Continue'});if(!classification.isConfirmed)return;const reason=await this.alert({title:'Confirm privacy change',input:'textarea',inputLabel:'Reason *',inputValidator:v=>v.trim().length<3?'Reason required.':null,showCancelButton:true,confirmButtonText:'Change privacy',icon:'warning'});if(!reason.isConfirmed)return;this.busy=true;try{await this.api.post('/tickets/'+this.detail.id+'/privacy',{classification:classification.value,reason:reason.value},Number(this.detail.version));this.toast('Privacy classification updated.');await this.openTicket(this.detail.id);}catch(e){this.failed(e);}finally{this.busy=false;}}
   rememberComment():void{if(this.detail)localStorage.setItem(this.draftKey('comment:'+this.detail.id),JSON.stringify({note:this.note,recipients:this.commentRecipients,sensitivity:this.noteSensitivity}));}
   async loadAttachments(more=false):Promise<void>{const r=await this.api.get('/tickets/'+this.detail.id+'/attachments',more&&this.attachmentNext?{after:this.attachmentNext}:{});this.attachments=more?[...this.attachments,...r.data]:r.data;this.attachmentNext=r.meta.next_after??null;}
-  chooseFile(event:Event):void{this.uploadFile=(event.target as HTMLInputElement).files?.[0]??null;}
-  async uploadAttachment():Promise<void>{if(!this.uploadFile||this.busy)return;this.busy=true;try{await this.api.upload('/tickets/'+this.detail.id+'/attachments',this.uploadFile,this.fileClassification,Number(this.detail.version));this.uploadFile=null;this.toast('File stored privately and quarantined for checking.');await this.openTicket(this.detail.id);}catch(e){this.failed(e);}finally{this.busy=false;}}
+  private fileScope(ticket='new'):string{return this.user.id+':'+ticket;}
+  async saveFiles(files:PendingFile[],intake=false):Promise<void>{if(this.filesSaving||this.busy)return;this.filesSaving=true;try{await this.fileDrafts.save(this.fileScope(intake?'new':this.detail.id),files);if(intake)this.draftFiles=files;else this.ticketFiles=files;}catch(e){this.failed(e);}finally{this.filesSaving=false;}}
+  async uploadAttachments():Promise<void>{if(this.busy||!this.ticketFiles.length)return;this.busy=true;this.filesUploading=true;try{const count=await this.fileDrafts.upload(this.fileScope(this.detail.id),this.detail.id,files=>this.ticketFiles=files);this.toast(count+' file(s) uploaded privately for checking.');}catch(e){this.failed(e);}finally{this.filesUploading=false;await this.openTicket(this.detail.id);this.busy=false;}}
   async downloadAttachment(file:any):Promise<void>{try{await this.api.downloadFile(file.id,file.file_name);}catch(e){this.failed(e);}}
   async lifecycle(action:string):Promise<void>{const r=await this.alert({title:this.label(action)+' ticket?',text:action==='withdraw'?'Active work will be cancelled and retained in history.':'A new run will use the original workflow version.',input:'textarea',inputLabel:'Reason *',inputValidator:v=>v.trim().length<3?'Reason required.':null,showCancelButton:true,confirmButtonText:this.label(action),icon:'warning'});if(!r.isConfirmed)return;this.busy=true;try{await this.api.post('/tickets/'+this.detail.id+'/'+action,{reason:r.value},Number(this.detail.version));this.toast('Ticket '+action+' recorded.');await this.openTicket(this.detail.id);}catch(e){this.failed(e);}finally{this.busy=false;}}
   async manageTask(task:any,action:string):Promise<void>{await this.taskAction(task,action);}
@@ -164,17 +167,17 @@ export class App {
   private draftKey(kind:string):string{return 'jsc-draft:'+this.user?.id+':'+kind;}
   remember():void{if(this.modal==='report'){localStorage.setItem(this.draftKey('report:'+(this.draft.id??'new')),JSON.stringify(this.draft));}if(this.modal==='ticket'||this.modal==='record'){localStorage.setItem(this.draftKey(this.modal==='record'?'record:'+this.resource+':'+(this.draft.id??'new'):'ticket'),JSON.stringify(this.draft));}if(this.modal==='workflow')this.rememberWorkflow();}
   private showModal():void{queueMicrotask(()=>this.dialog?.nativeElement.showModal());}
-  closeModal():void{if(this.modal)this.remember();this.dialog?.nativeElement.close();this.modal='';}
-  async resetDraft():Promise<void>{if(!(await this.alert({title:'Reset this form?',text:'The saved unfinished input will be cleared.',showCancelButton:true,icon:'warning',confirmButtonText:'Reset'})).isConfirmed)return;const kind=this.modal;const key=this.draftKey(kind==='ticket'?'ticket':kind==='workflow'?'workflow':kind==='report'?'report:'+(this.draft.id??'new'):'record:'+this.resource+':'+(this.draft.id??'new'));this.closeModal();localStorage.removeItem(key);this.draft={};if(kind==='ticket')await this.newTicket();else if(kind==='workflow')await this.newWorkflow();else if(kind==='report')await this.editReport();else await this.editRecord();}
+  closeModal():void{if(this.busy||this.filesSaving)return;if(this.modal)this.remember();this.dialog?.nativeElement.close();this.modal='';}
+  async resetDraft():Promise<void>{if(this.busy||this.filesSaving)return;if(!(await this.alert({title:'Reset this form?',text:'The saved unfinished input will be cleared.',showCancelButton:true,icon:'warning',confirmButtonText:'Reset'})).isConfirmed)return;const kind=this.modal;if(kind==='ticket'){if(this.pendingTicket){this.toast('This ticket already exists. Finish its pending files before starting another request.','info');return;}await this.fileDrafts.save(this.fileScope(),[]);this.draftFiles=[];}const key=this.draftKey(kind==='ticket'?'ticket':kind==='workflow'?'workflow':kind==='report'?'report:'+(this.draft.id??'new'):'record:'+this.resource+':'+(this.draft.id??'new'));this.closeModal();localStorage.removeItem(key);this.draft={};if(kind==='ticket')await this.newTicket();else if(kind==='workflow')await this.newWorkflow();else if(kind==='report')await this.editReport();else await this.editRecord();}
   async filterLearning(filter:{q:string;family:string}):Promise<void>{this.learningQuery=filter.q;this.learningFamily=filter.family;await this.load();}
   async scenarioTicket(scenario:any):Promise<void>{
-    if(!this.can('ticket.create')||!scenario.category_id)return;
-    let prior:any=null;try{prior=JSON.parse(localStorage.getItem(this.draftKey('ticket'))??'null');}catch{}
-    if(prior&&(prior.subject||prior.description||prior.category_id)&&!(await this.alert({title:'Replace the unfinished request draft?',text:'This opens a new editable request from the selected scenario. Your previous unfinished request will be replaced.',showCancelButton:true,confirmButtonText:'Use this scenario',icon:'warning'})).isConfirmed)return;
-    this.modal='ticket';this.modalTitle='New ticket';this.assignmentSearch='';this.categorySearch='';this.draft={assignment_id:'',category_id:scenario.category_id,subject:scenario.subject,description:scenario.description,priority:scenario.priority,fields:structuredClone(scenario.fields)};this.categorySchema=null;this.showModal();await Promise.all([this.loadAssignments(),this.loadCategories()]);if(this.assignments.length===1&&!this.assignmentNext)this.draft.assignment_id=this.assignments[0].id;await this.selectCategory(false);this.remember();
+    if(!this.can('ticket.create')||!scenario.category_id)return;if(localStorage.getItem(this.draftKey('pending-ticket'))){await this.newTicket();return;}
+    const selectedFiles=await this.fileDrafts.load(this.fileScope());let prior:any=null;try{prior=JSON.parse(localStorage.getItem(this.draftKey('ticket'))??'null');}catch{}
+    if(((prior&&(prior.subject||prior.description||prior.category_id))||selectedFiles.length)&&!(await this.alert({title:'Replace the unfinished request draft?',text:'This opens a new editable request from the selected scenario. Your previous unfinished request will be replaced.',showCancelButton:true,confirmButtonText:'Use this scenario',icon:'warning'})).isConfirmed)return;
+    await this.fileDrafts.save(this.fileScope(),[]);this.draftFiles=[];this.pendingTicket=JSON.parse(localStorage.getItem(this.draftKey('pending-ticket'))??'null');this.modal='ticket';this.modalTitle=this.pendingTicket?'Finish attachments for '+this.pendingTicket.reference:'New ticket';this.assignmentSearch='';this.categorySearch='';this.draft={assignment_id:'',category_id:scenario.category_id,subject:scenario.subject,description:scenario.description,priority:scenario.priority,fields:structuredClone(scenario.fields)};this.categorySchema=null;this.showModal();await Promise.all([this.loadAssignments(),this.loadCategories()]);if(this.assignments.length===1&&!this.assignmentNext)this.draft.assignment_id=this.assignments[0].id;await this.selectCategory(false);this.remember();
   }
   async newTicket():Promise<void>{
-    this.modal='ticket';this.modalTitle='New ticket';try{this.draft=JSON.parse(localStorage.getItem(this.draftKey('ticket'))??'null')??{assignment_id:'',category_id:'',subject:'',description:'',priority:'normal',fields:{}};}catch{this.draft={assignment_id:'',category_id:'',subject:'',description:'',priority:'normal',fields:{}};}
+    this.draftFiles=await this.fileDrafts.load(this.fileScope());this.pendingTicket=JSON.parse(localStorage.getItem(this.draftKey('pending-ticket'))??'null');this.modal='ticket';this.modalTitle=this.pendingTicket?'Finish attachments for '+this.pendingTicket.reference:'New ticket';try{this.draft=JSON.parse(localStorage.getItem(this.draftKey('ticket'))??'null')??{assignment_id:'',category_id:'',subject:'',description:'',priority:'normal',fields:{}};}catch{this.draft={assignment_id:'',category_id:'',subject:'',description:'',priority:'normal',fields:{}};}
     this.categorySchema=null;this.showModal();await Promise.all([this.loadAssignments(),this.loadCategories()]);await this.selectCategory(false);
   }
   private async preserveChoice(path:string,rows:any[],id:string,key='id'):Promise<any[]>{if(!id||rows.some(r=>r[key]===id))return rows;const selected=(await this.api.get(path,{id})).data;return [...selected,...rows];}
@@ -182,7 +185,13 @@ export class App {
   async loadAssignments(more=false):Promise<void>{try{const q:any={q:this.assignmentSearch};if(more&&this.assignmentNext)q.after=this.assignmentNext;const r=await this.api.get('/me/assignments',q);this.assignments=await this.preserveChoice('/me/assignments',more?[...this.assignments,...r.data]:r.data,this.draft.assignment_id);this.assignmentNext=r.meta.next_after??null;}catch(e){this.failed(e);}}
   async loadCategories(more=false):Promise<void>{try{const q:any={q:this.categorySearch};if(more&&this.categoryNext)q.after=this.categoryNext;const r=await this.api.get('/ticket-categories',q);this.categories=await this.preserveChoice('/ticket-categories',more?[...this.categories,...r.data]:r.data,this.draft.category_id);this.categoryNext=r.meta.next_after??null;}catch(e){this.failed(e);}}
   async selectCategory(clear=true):Promise<void>{const selected=this.categories.find(c=>c.id===this.draft.category_id);this.categorySchema=selected?.form_schema??null;if(clear){this.draft.fields={};for(const[key,rule]of this.entries(this.categorySchema?.properties)){if(rule.type==='boolean')this.draft.fields[key]=false;}}this.remember();}
-  async submitTicket():Promise<void>{this.busy=true;this.remember();try{const r=await this.api.post('/tickets',this.draft);localStorage.removeItem(this.draftKey('ticket'));this.dialog?.nativeElement.close();this.modal='';this.toast('Ticket '+r.data.reference+' submitted.');await this.openTicket(r.data.id);}catch(e){this.failed(e);}finally{this.busy=false;}}
+  async submitTicket():Promise<void>{if(this.busy||this.filesSaving)return;this.busy=true;this.filesUploading=true;this.remember();let created:any=this.pendingTicket;
+    try{if(!created){created=(await this.api.post('/tickets',this.draft)).data;this.pendingTicket=created;localStorage.setItem(this.draftKey('pending-ticket'),JSON.stringify({id:created.id,reference:created.reference}));}
+      await this.fileDrafts.move(this.fileScope(),this.fileScope(created.id));this.draftFiles=[];localStorage.removeItem(this.draftKey('ticket'));localStorage.removeItem(this.draftKey('pending-ticket'));this.pendingTicket=null;this.dialog?.nativeElement.close();this.modal='';
+      try{const count=await this.fileDrafts.upload(this.fileScope(created.id),created.id,files=>this.ticketFiles=files);this.toast('Ticket '+created.reference+' submitted.'+(count?' '+count+' file(s) uploaded for checking.':''));}catch(e){this.toast('Ticket '+created.reference+' was created. Some files are still pending; use Upload selected files on this ticket.','error');}
+      this.filesUploading=false;await this.openTicket(created.id);
+    }catch(e){this.failed(e);if(created)this.toast('Ticket '+created.reference+' already exists. Retry to finish moving the selected files; this will not create another ticket.','info');}finally{this.filesUploading=false;this.busy=false;}
+  }
   choiceLabel(value:any):string{return typeof value==='string'?this.label(value):String(value);}
   fieldLabel(key:string,rule:any):string{return rule.title??this.label(key);}
   requiredField(key:string):boolean{return !!this.categorySchema?.required?.includes(key);}

@@ -76,3 +76,12 @@ Scenario guide and executable journey acceptance (30 November 2026):
 - All 22 real-backend Chrome checks passed at 1440px and 320px. Added coverage includes IT role explanations, ten-row loading/search, retained search after navigation, scenario steps, editable intake/submission, actual journey resolution, preview-only navigation, unavailable future stages, suppression of dispatch closure, fresh recreation and preservation of an unfinished draft. Route arrows no longer trigger repeated redraw/change cycles; preview buttons retain stable identities. Desktop journey/action and desktop/mobile scenario screenshots were inspected.
 
 See [testing and recreation instructions](testing_scenarios.md) for the complete Hardware Specialist test, other service cases, accounts, private initial-credential locations and repeatable setup.
+
+
+Document and camera checks (30 November 2026):
+
+- All 656 Windows PostgreSQL/HTTP checks passed, including 22 new format/security cases. ZIP, DOM and fileinfo requirements are declared; the Linux image supplies ZIP/DOM. PHP syntax (76 files), strict TypeScript, Composer strict validation and the Angular production build passed.
+- All four focused real-backend desktop/mobile document-camera checks passed. Coverage includes simulated photo capture/retake and stream shutdown, denied permission/native input fallback, supported documents, browser file-draft recovery, partial upload, a lost attachment response, retry after reload without duplication, exact downloaded DOCX bytes and invalid Office rejection.
+- The broader 26-check run exposed test-account submission-budget exhaustion and timing limits on a busy host. Attachment scenarios now use a separate requester; production throttles remain enforced. Full-suite validation is not recorded as passed at this checkpoint.
+- Updated API and main-DNZVJMFD.js were installed in development (8180) and offline (8187), with readiness and bundle checks. Existing user/ticket/attachment counts and credential-hash digests were unchanged.
+- Physical camera hardware and live ClamAV remain unverified; local checking is explicitly labelled as a test adapter. See [documents and camera](attachments.md).
